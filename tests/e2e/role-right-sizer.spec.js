@@ -515,6 +515,20 @@ test.describe( 'Role Right-Sizer', () => {
 		expect( Object.keys( json( "get_user_option( 'role_right_sizer_abilities', 1 )" ) ) ).toEqual( expect.arrayContaining( [ 'role-right-sizer/get-recommendations', 'role-right-sizer/apply-recommendation' ] ) );
 	} );
 
+	test( 'Axle Agent Approvals, and Agent Governance 1.0.0 by its old filter name, get a preview of a held call', () => {
+		test.skip( 'yes' !== wpEval( "echo function_exists( 'wp_register_ability' ) ? 'yes' : 'no';" ), 'The Abilities API needs WordPress 6.9.' );
+		const call = "array( 'source' => 'ability', 'target' => 'role-right-sizer/apply-recommendation', 'method' => 'POST', 'kind' => 'destructive', 'input' => array( 'role' => 'administrator', 'capability' => 'manage_options' ) )";
+
+		const previews = [ 'axle_agent_approvals_dry_run', 'agent_governance_dry_run' ].map( ( filter ) => json( `apply_filters( '${ filter }', null, ${ call } )` ) );
+		expect( previews[ 0 ].summary ).toContain( 'never removed from the administrator role' );
+		expect( previews[ 1 ] ).toEqual( previews[ 0 ] );
+
+		// Run through both names one after the other, the first preview comes back as it is.
+		expect( json( `apply_filters( 'agent_governance_dry_run', array( 'summary' => 'Theirs' ), ${ call } )` ) ).toEqual( { summary: 'Theirs' } );
+		expect( json( `apply_filters( 'agent_governance_dry_run', apply_filters( 'axle_agent_approvals_dry_run', null, ${ call } ), ${ call } )` ) ).toEqual( previews[ 0 ] );
+		expect( wpEval( "echo get_role( 'administrator' )->has_cap( 'manage_options' ) ? 'yes' : 'no';" ) ).toBe( 'yes' );
+	} );
+
 	test( 'tries the smaller role, records what the person could not do, and gives the old role back', async ( { browser, page } ) => {
 		await patWorksLikeAnEditor( browser );
 		trackingStarted( 40 );

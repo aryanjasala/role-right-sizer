@@ -2,7 +2,7 @@
 Contributors: aryanjasala
 Tags: roles, capabilities, user roles, security, permissions
 Requires at least: 6.6
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
 Stable tag: 1.0.0
 License: GPLv2 or later
@@ -60,7 +60,7 @@ It is cheap enough for busy sites: everything is collected in memory and written
 * On WordPress 6.9 and later, abilities let AI agents read the recommendations and the change log, apply one, undo it, run a trial, and check why a person cannot do something, with the same protections. They can also list access reviews and export their evidence, but never decide one.
 * A CSV download of every user you may edit, with their role, recommended role, last activity and the capabilities they used. Someone who may open the screen but not edit an account never sees that account's capabilities, in the screen, the CSV, REST or an ability.
 * A Site Health check that says when accounts have more access than they use, when a trial is over and waits for a decision, or when it is time for the next access review. Leftover capabilities on roles are mentioned as housekeeping, not as a security issue.
-* With Agent Governance active, an approver sees what a held change would do before approving it.
+* With Axle Agent Approvals active, an approver sees what a held change would do before approving it.
 
 = Privacy =
 

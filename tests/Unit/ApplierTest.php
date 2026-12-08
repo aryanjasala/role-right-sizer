@@ -143,7 +143,7 @@ final class ApplierTest extends PluginTestCase {
 	}
 
 	public function test_a_capability_is_never_removed_from_a_protected_role_even_when_an_old_report_lists_it(): void {
-		$this->roles['administrator']->add_cap( 'agent_governance_approve' );
+		$this->roles['administrator']->add_cap( 'axle_agent_approvals_approve' );
 		$applier = $this->applier();
 		// A report saved by version 1.0.0, before administrators were protected.
 		$this->options[ Report::OPTION ] = array(
@@ -153,16 +153,16 @@ final class ApplierTest extends PluginTestCase {
 				array(
 					'type'  => 'unused_cap',
 					'role'  => 'administrator',
-					'cap'   => 'agent_governance_approve',
+					'cap'   => 'axle_agent_approvals_approve',
 					'users' => 2,
 				),
 			),
 		);
 
-		$result = $applier->apply_role_cap( 'administrator', 'agent_governance_approve' );
+		$result = $applier->apply_role_cap( 'administrator', 'axle_agent_approvals_approve' );
 
 		$this->assertSame( 'role_right_sizer_protected', $result->get_error_code() );
-		$this->assertTrue( $this->roles['administrator']->has_cap( 'agent_governance_approve' ) );
+		$this->assertTrue( $this->roles['administrator']->has_cap( 'axle_agent_approvals_approve' ) );
 		$this->assertSame( array(), $this->changes->all() );
 	}
 

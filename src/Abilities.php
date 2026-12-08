@@ -114,7 +114,9 @@ final class Abilities implements Service {
 
 		add_action( 'wp_abilities_api_categories_init', array( $this, 'register_category' ) );
 		add_action( 'wp_abilities_api_init', array( $this, 'register_abilities' ) );
-		// What an approver sees when Agent Governance holds one of these calls.
+		// What an approver sees when Axle Agent Approvals holds one of these calls.
+		add_filter( 'axle_agent_approvals_dry_run', array( $this, 'dry_run' ), 10, 2 );
+		// The same filter in 1.0.0, when it was called Agent Governance.
 		add_filter( 'agent_governance_dry_run', array( $this, 'dry_run' ), 10, 2 );
 	}
 
@@ -1216,8 +1218,11 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * The preview Agent Governance shows before someone approves a held call
+	 * The preview Axle Agent Approvals shows before someone approves a held call
 	 * to apply-recommendation or undo-change. Works it out without changing anything.
+	 *
+	 * A preview already made is passed through, so a call that runs through both
+	 * the new and the old filter name is worked out once.
 	 *
 	 * @param mixed $preview Null, or a preview another plugin made.
 	 * @param mixed $call    source, target, method, kind and input.

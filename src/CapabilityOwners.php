@@ -17,7 +17,7 @@ defined( 'ABSPATH' ) || exit;
  * 2. A registered post type or taxonomy that checks it (WooCommerce's
  *    `edit_shop_orders`, for example): something active uses it.
  * 3. An active plugin whose folder name is part of the capability name
- *    (`manage_woocommerce`, `agent_governance_approve`).
+ *    (`manage_woocommerce`, `axle_agent_approvals_approve`).
  *
  * Capabilities of an active plugin are still listed, but marked, and
  * `wp role-right-sizer apply --all` leaves them out unless asked.

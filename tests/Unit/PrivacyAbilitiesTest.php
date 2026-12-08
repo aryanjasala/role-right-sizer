@@ -207,7 +207,36 @@ final class PrivacyAbilitiesTest extends PluginTestCase {
 		);
 	}
 
-	public function test_agent_governance_gets_a_preview_of_a_held_call(): void {
+	public function test_axle_agent_approvals_and_agent_governance_both_get_the_preview_filter(): void {
+		list( $abilities ) = $this->parts();
+		$abilities->register();
+
+		$this->assertNotFalse( has_filter( 'axle_agent_approvals_dry_run', array( $abilities, 'dry_run' ) ) );
+		// The filter's name in 1.0.0, when the plugin was called Agent Governance.
+		$this->assertNotFalse( has_filter( 'agent_governance_dry_run', array( $abilities, 'dry_run' ) ) );
+	}
+
+	public function test_a_call_previewed_under_both_filter_names_is_worked_out_once(): void {
+		Functions\when( 'get_edit_user_link' )->justReturn( 'https://example.com/wp-admin/user-edit.php?user_id=5' );
+		list( $abilities ) = $this->parts();
+		$this->current_user = 0;
+		$call               = array(
+			'source' => 'ability',
+			'target' => 'role-right-sizer/apply-recommendation',
+			'method' => 'POST',
+			'kind'   => 'destructive',
+			'input'  => array( 'user_id' => 5 ),
+		);
+
+		$first = $abilities->dry_run( null, $call );
+		$this->assertStringStartsWith( 'Moves User 5 (pat)', $first['summary'] );
+
+		// Run through the other name next, the preview comes back as it is.
+		$this->assertSame( $first, $abilities->dry_run( $first, $call ) );
+		$this->assertSame( array( 'administrator' ), $this->users[5]->roles );
+	}
+
+	public function test_axle_agent_approvals_gets_a_preview_of_a_held_call(): void {
 		Functions\when( 'number_format_i18n' )->alias( 'strval' );
 		Functions\when( 'get_edit_user_link' )->justReturn( 'https://example.com/wp-admin/user-edit.php?user_id=5' );
 		Functions\when( 'translate_user_role' )->returnArg();
@@ -323,7 +352,7 @@ final class PrivacyAbilitiesTest extends PluginTestCase {
 		$this->assertFalse( $annotations( $this->registered, 'keep-trial' )['readonly'] );
 	}
 
-	public function test_agent_governance_previews_trial_calls(): void {
+	public function test_axle_agent_approvals_previews_trial_calls(): void {
 		list( $abilities ) = $this->parts();
 		Functions\when( 'get_edit_user_link' )->justReturn( 'https://example.com/wp-admin/user-edit.php?user_id=5' );
 		$this->current_user = 0;
