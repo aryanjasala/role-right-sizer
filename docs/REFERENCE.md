@@ -246,7 +246,9 @@ On WordPress 6.9 and later, Role Right-Sizer registers [abilities](https://devel
 | `role-right-sizer/extend-trial` | Adds `days` to a trial, counted from now when its time is up |
 | `role-right-sizer/keep-trial` | Makes the smaller role permanent. The change stays in the log. Refused (400) for a trial that is over. Agents cannot decide a trial any other way |
 
-When [Agent Governance](https://github.com/aryanjasala/agent-governance) holds an agent's call to `apply-recommendation`, `undo-change`, `start-trial` or `restore-trial`, Role Right-Sizer fills in its preview through `agent_governance_dry_run`: who moves from which role to which, the capabilities lost, or what an undo puts back. Nothing changes while the preview is built.
+When [Axle Agent Approvals](https://github.com/aryanjasala/axle-agent-approvals) holds an agent's call to `apply-recommendation`, `undo-change`, `give-access`, `start-trial` or `restore-trial`, Role Right-Sizer fills in its preview through `axle_agent_approvals_dry_run`: who moves from which role to which, the capabilities lost, or what an undo puts back. Nothing changes while the preview is built.
+
+Version 1.0.0 of that plugin, called Agent Governance, uses `agent_governance_dry_run`, which works the same. A preview already made under one name is passed through by the other.
 
 ## WP-CLI
 
