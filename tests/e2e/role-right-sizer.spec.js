@@ -6,6 +6,8 @@ const OPTIONS = [ 'role_right_sizer_settings', 'role_right_sizer_report', 'role_
 // Capabilities the tests put on core roles, taken off again in reset().
 const TEST_CAPS = [ [ 'administrator', 'rrs_e2e_approve' ] ];
 const LOGINS = [ 'pat', 'sam', 'olive', 'gus', 'casey', 'jo' ];
+// A notice in the block editor: .components-notice up to WordPress 7.1, .notices-inline-notices__notice from 7.2.
+const EDITOR_NOTICE = '.components-notice, .notices-inline-notices__notice';
 
 /** Runs WP-CLI and returns what it printed, whether it succeeded or not. */
 const wpTry = ( ...args ) => {
@@ -868,7 +870,7 @@ test.describe( 'Role Right-Sizer', () => {
 			}
 		} );
 		expect( refusal ).toMatchObject( { plugin: 'role-right-sizer', capability: 'create_users', action_label: 'Request my access back', request_route: 'role-right-sizer/v1/trial/request-access' } );
-		const notice = pat.page.locator( '.components-notice', { hasText: 'Your access was reduced' } );
+		const notice = pat.page.locator( EDITOR_NOTICE, { hasText: 'Your access was reduced' } );
 		await expect( notice ).toBeVisible();
 		expect( requested() ).toBe( 0 );
 		await notice.getByRole( 'button', { name: 'Request my access back' } ).click();
