@@ -21,7 +21,7 @@ Role Right-Sizer records which capabilities each person actually uses, then reco
 * **Never logged in**: accounts with no login since tracking began, listed on their own.
 * **Unused capabilities on roles**: capabilities a role grants that none of its users used, usually left behind by a plugin. They are grouped by role and by the plugin they belong to, and you remove them from the role in one go.
 
-* **Trials**: not sure? Give someone the smaller role for 14 days. Role Right-Sizer records what they could not do, such as a screen they could not open or a page by another author they could not edit. They see a message with a button to ask for their access back. You restore the old role, extend the trial or make it permanent.
+* **Trials**: when you are not sure, give someone the smaller role for 14 days. Role Right-Sizer records what they could not do, such as a screen they could not open or a page by another author they could not edit. They see a message with a button to ask for their access back. You restore the old role, extend the trial or make it permanent.
 * **Access reviews**: once a quarter, go through every account and choose Keep, Reduce or Remove access, with a note. Progress is saved, several reviewers can work on one review, and a due date sends reminders. Finishing applies the decisions through the change log, so Undo works, and gives you a CSV and a printable report to hand to your auditor.
 
 * **Why can't they?**: an editor writes "I can't upload images". Choose "Check what Pat can do" on Users or on their profile. Role Right-Sizer tries a screen or a REST route as Pat for a moment, without signing in as them and without saving anything, and tells you which capability stopped it, which roles have it and the smallest fix. You can give that one capability, or one more role, behind a confirmation, and Undo takes it away.
@@ -30,7 +30,7 @@ Nothing changes until you apply a recommendation or start a trial. You see every
 
 Free and open source under the GPL. No pro version, no upsells, no ads in wp-admin, no tracking. And it stays that way.
 
-= How usage is recorded =
+= Usage recording =
 
 * Saving, publishing and deleting posts, managing plugins, themes, users, terms, comments, menus and the Customizer, imports, exports and settings screens: each event counts as use of the exact capability WordPress checked for it.
 * Opening an admin screen counts as use of the capability its menu entry needs.

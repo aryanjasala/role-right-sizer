@@ -31,17 +31,17 @@ Sites collect administrators who only ever write posts, old agency accounts nobo
 
 ## Features
 
-- **Usage recording** from the events WordPress already fires, admin screen visits, REST requests that change something, and ability runs. Written once per request, at most once an hour per capability
-- **Smaller role**: the smallest existing role that covers everything a person used, with the capabilities they would lose and when they last used each one
-- **Dormant accounts** (no activity for 90 days) and **never logged in since tracking began**, with no role or a fallback role
-- **Unused capabilities on roles**: plugin and custom capabilities no user of the role used, grouped by role and by the plugin they belong to. Never on the Administrator role, and only once a capability has been on its role for the whole window
-- **Trials**: give someone the smaller role for 14 days. Right-Sizer records every wall they hit, such as a screen they could not open or a page by another author they could not edit, grouped and counted. They see a message with a button to ask for their access back. Restore, extend or make permanent from the Trials tab
-- **Access reviews**: once a quarter, go through every account and choose Keep, Reduce or Remove access, with a note. Progress is saved, several reviewers can work on one review, and a due date sends reminders. Finishing applies the decisions through the change log, so Undo works, and gives you a CSV and a printable report for your auditor. Past reviews stay listed, and Site Health says when the next review is overdue
-- **Confirmation** that lists every capability a change takes away, and a **change log** with Undo for one change or a whole batch
-- **Safe by default**: a 30-day learning period, never more access than now, the last administrator and your own account are never changed, administrator capabilities are never suggested for removal, an active plugin's capabilities are marked and left out of `apply --all`, exclude lists for people and roles
+- Usage recording from the events WordPress already fires, admin screen visits, REST requests that change something, and ability runs. Written once per request, at most once an hour per capability
+- Smaller role: the smallest existing role that covers everything a person used, with the capabilities they would lose and when they last used each one
+- Dormant accounts (no activity for 90 days) and never logged in since tracking began, with no role or a fallback role
+- Unused capabilities on roles: plugin and custom capabilities no user of the role used, grouped by role and by the plugin they belong to. Never on the Administrator role, and only once a capability has been on its role for the whole window
+- Trials: give someone the smaller role for 14 days. Right-Sizer records every wall they hit, such as a screen they could not open or a page by another author they could not edit, grouped and counted. They see a message with a button to ask for their access back. Restore, extend or make permanent from the Trials tab
+- Access reviews: once a quarter, go through every account and choose Keep, Reduce or Remove access, with a note. Progress is saved, several reviewers can work on one review, and a due date sends reminders. Finishing applies the decisions through the change log, so Undo works, and gives you a CSV and a printable report for your auditor. Past reviews stay listed, and Site Health says when the next review is overdue
+- Confirmation that lists every capability a change takes away, and a change log with Undo for one change or a whole batch
+- Safe by default: a 30-day learning period, never more access than now, the last administrator and your own account are never changed, administrator capabilities are never suggested for removal, an active plugin's capabilities are marked and left out of `apply --all`, exclude lists for people and roles
 - **Why can't they?**: "Check what Pat can do" tries an admin screen or a REST route as Pat, without signing in as them and without saving anything, and names the capability that stopped it, the roles that have it and the smallest fix: one capability, or one more role, behind a confirmation and with Undo
-- **Lent access is not counted**: a role Axle Elevate lent for an hour is not an administrator for the last-administrator guard, and what the person did with it never makes their normal role look too small
-- **CSV download**, **WP-CLI**, **abilities** for AI agents, a **Site Health** check, and filters and actions for every default and change. Someone who may open the screen but not edit an account never sees that account's capabilities
+- Lent access is not counted: a role Axle Elevate lent for an hour is not an administrator for the last-administrator guard, and what the person did with it never makes their normal role look too small
+- CSV download, WP-CLI, abilities for AI agents, a Site Health check, and filters and actions for every default and change. Someone who may open the screen but not edit an account never sees that account's capabilities
 
 ## Install
 

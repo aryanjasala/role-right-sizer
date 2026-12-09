@@ -121,7 +121,7 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * Registers the category.
+	 * Registers the Role Right-Sizer category the abilities belong to.
 	 */
 	public function register_category(): void {
 		if ( ! function_exists( 'wp_register_ability_category' ) ) {
@@ -138,7 +138,7 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * Registers the abilities.
+	 * Registers the 14 abilities, from get-recommendations to keep-trial.
 	 */
 	public function register_abilities(): void {
 		$can_manage = static function (): bool {
@@ -1388,7 +1388,7 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * Preview of give-access.
+	 * What a give-access call would change, for the dry run.
 	 *
 	 * @param array $input Ability input.
 	 * @return array
@@ -1417,7 +1417,7 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * Preview of start-trial.
+	 * What a start-trial call would change, for the dry run.
 	 *
 	 * @param array $input Ability input.
 	 * @return array
@@ -1458,7 +1458,7 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * Preview of restore-trial.
+	 * What a restore-trial call would change, for the dry run.
 	 *
 	 * @param array $input Ability input.
 	 * @return array

@@ -35,11 +35,11 @@ Abilities and WP-CLI list and export reviews. Agents cannot start, decide or fin
 
 Someone writes "I can't upload images" after a role change. **Check what Pat can do** (a row action on Users, a button on the profile, or `Users > Right-Sizer` with `view=check`) tries one admin screen or one REST route as Pat and says what stopped it.
 
-- **Not signed in as them.** The request carries a logged-in cookie made for that one call. Its session token is destroyed right afterwards, whatever happens, and a signed probe cookie works once, for two minutes (`role_right_sizer_probe_ttl`), only for the person it names.
-- **Nothing is saved.** A REST route is answered right after its permission check, so a `POST`, `PUT`, `PATCH` or `DELETE` creates, changes and deletes nothing. A screen is always loaded with `GET`. No page or response body ever reaches you, only allowed or refused, the capability, and the roles that have it.
-- **Only this site, only people you may edit.** The target must be an admin file of this site (`upload.php`, `admin.php?page=my-plugin`) or a route of this site (`/wp/v2/media`). Files that act on a plain request (`admin-ajax.php`, `admin-post.php`, `update.php`, `export.php` and a few more) are refused (`role_right_sizer_probe_blocked_screens`). It needs the Right-Sizer capability and `edit_user` for the person.
-- **The answer.** Allowed, or refused with the capability, the roles that have it (smallest first) and every refused check. A screen the menu hides is refused with the capability its menu entry asks for. If WordPress refuses outright (`do_not_allow`), or no capability check failed, it says so and offers no fix.
-- **The smallest fix.** Give that one capability to the person only, or add the smallest role that has it on top of their roles. You only get what you could give yourself: a capability you hold, a role WordPress lets you assign (`get_editable_roles()`), never your own account, never the exclude list, never someone on a role trial. Each fix asks first, goes through the change log (`fix_cap` or `fix_role`) and has Undo.
+- Not signed in as them. The request carries a logged-in cookie made for that one call. Its session token is destroyed right afterwards, whatever happens, and a signed probe cookie works once, for two minutes (`role_right_sizer_probe_ttl`), only for the person it names.
+- Nothing is saved. A REST route is answered right after its permission check, so a `POST`, `PUT`, `PATCH` or `DELETE` creates, changes and deletes nothing. A screen is always loaded with `GET`. No page or response body ever reaches you, only allowed or refused, the capability, and the roles that have it.
+- Only this site, only people you may edit. The target must be an admin file of this site (`upload.php`, `admin.php?page=my-plugin`) or a route of this site (`/wp/v2/media`). Files that act on a plain request (`admin-ajax.php`, `admin-post.php`, `update.php`, `export.php` and a few more) are refused (`role_right_sizer_probe_blocked_screens`). It needs the Right-Sizer capability and `edit_user` for the person.
+- The answer. Allowed, or refused with the capability, the roles that have it (smallest first) and every refused check. A screen the menu hides is refused with the capability its menu entry asks for. If WordPress refuses outright (`do_not_allow`), or no capability check failed, it says so and offers no fix.
+- The smallest fix. Give that one capability to the person only, or add the smallest role that has it on top of their roles. You only get what you could give yourself: a capability you hold, a role WordPress lets you assign (`get_editable_roles()`), never your own account, never the exclude list, never someone on a role trial. Each fix asks first, goes through the change log (`fix_cap` or `fix_role`) and has Undo.
 
 ```sh
 wp role-right-sizer access check pat --route=/wp/v2/media --method=POST [--format=json]
@@ -50,7 +50,7 @@ wp role-right-sizer access fix pat --role=author
 
 The abilities `role-right-sizer/check-access` (read-only) and `role-right-sizer/give-access` do the same for agents. A site that cannot reach its own address from the server (some Docker setups) points the request somewhere that works with `role_right_sizer_probe_fetch_url` and `role_right_sizer_probe_request_args`.
 
-## How usage is recorded
+## Usage recording
 
 Everything is collected in memory during a request and written once, on `shutdown`. The same capability is written at most once an hour per user (`role_right_sizer_record_interval`), so a busy editor costs a few user meta writes an hour. Only capabilities the user really has are recorded, so a hook that fires for everyone cannot make a role look needed.
 
@@ -84,7 +84,7 @@ The default hook map:
 | `import_start` | `import` |
 | `wp_update_nav_menu` | `edit_theme_options` |
 
-## How recommendations are made
+## Recommendations
 
 Recommendations stay hidden until tracking has run for the learning period (30 days). A capability counts as used if its last use is inside the window (90 days). Only users with a role that grants more than `read` are looked at.
 
