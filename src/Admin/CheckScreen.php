@@ -210,6 +210,9 @@ final class CheckScreen implements Service {
 															"><?php echo esc_html( $preset['label'] ); ?></a> <?php // phpcs:ignore WordPress.Arrays.MultipleStatementAlignment.DoubleArrowNotAligned -- Short call. ?>
 				<?php endforeach; ?>
 			</p>
+			<p class="axle-muted">
+				<?php esc_html_e( 'An admin screen is opened for real, as that person, with GET. A plugin screen that changes data on a plain link, with no nonce, would run too. Files that do this on purpose are refused, and your site can add more.', 'role-right-sizer' ); ?>
+			</p>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="rrs-check-form">
 				<?php wp_nonce_field( Screen::ACTION ); ?>
 				<input type="hidden" name="action" value="<?php echo esc_attr( Screen::ACTION ); ?>">
