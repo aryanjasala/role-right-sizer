@@ -37,7 +37,7 @@ Someone writes "I can't upload images" after a role change. **Check what Pat can
 
 - Not signed in as them. The request carries a logged-in cookie made for that one call. Its session token is destroyed right afterwards, whatever happens, and a signed probe cookie works once, for two minutes (`role_right_sizer_probe_ttl`), only for the person it names.
 - Nothing is saved. A REST route is answered right after its permission check, so a `POST`, `PUT`, `PATCH` or `DELETE` creates, changes and deletes nothing. A screen is always loaded with `GET`. No page or response body ever reaches you, only allowed or refused, the capability, and the roles that have it.
-- Only this site, only people you may edit. The target must be an admin file of this site (`upload.php`, `admin.php?page=my-plugin`) or a route of this site (`/wp/v2/media`). Files that act on a plain request (`admin-ajax.php`, `admin-post.php`, `update.php`, `export.php` and a few more) are refused (`role_right_sizer_probe_blocked_screens`). It needs the Right-Sizer capability and `edit_user` for the person.
+- Only this site, only people you may edit. The target must be an admin file of this site (`upload.php`, `admin.php?page=my-plugin`) or a route of this site (`/wp/v2/media`). Files that act on a plain request (`admin-ajax.php`, `admin-post.php`, `update.php`, `export.php` and a few more) are refused (`role_right_sizer_probe_blocked_screens`). A screen is opened for real, as that person, with `GET`, so a plugin screen that changes data on a plain link with no nonce would run too. Add such a screen to the filter, with its query if it is only one screen of `admin.php` (`admin.php?page=my-plugin&action=delete`). It needs the Right-Sizer capability and `edit_user` for the person.
 - The answer. Allowed, or refused with the capability, the roles that have it (smallest first) and every refused check. A screen the menu hides is refused with the capability its menu entry asks for. If WordPress refuses outright (`do_not_allow`), or no capability check failed, it says so and offers no fix.
 - The smallest fix. Give that one capability to the person only, or add the smallest role that has it on top of their roles. You only get what you could give yourself: a capability you hold, a role WordPress lets you assign (`get_editable_roles()`), never your own account, never the exclude list, never someone on a role trial. Each fix asks first, goes through the change log (`fix_cap` or `fix_role`) and has Undo.
 
@@ -108,8 +108,9 @@ The report is built 100 users at a time. A build runs up to 20 batches in the re
 
 | Hook | Type | Use |
 | --- | --- | --- |
-| `role_right_sizer_capability` | filter | `( string $capability )`. Who may open the screen, the CSV and the abilities. Default `promote_users`. Details about one account also need `edit_user` for that account, and changing it needs `promote_user` |
+| `role_right_sizer_capability` | filter | `( string $capability )`. Who may open the screen, the CSV and the abilities. Default `promote_users`. Details about one account also need `edit_user` for that account, and changing it needs `edit_user` and `promote_user` for that account |
 | `role_right_sizer_can_view_user` | filter | `( bool $allowed, int $user_id )`. Whether the current user may see capabilities, usage, changes and trials of an account. Default whether they may edit it. WP-CLI always may |
+| `role_right_sizer_can_edit_role_cap` | filter | `( bool $allowed, string $role, string $cap )`. Whether the current user may remove a capability from a role, or put it back with Undo. Default: they hold the capability or `manage_options`. WP-CLI always may |
 | `role_right_sizer_hook_capability_map` | filter | `( array $map )`. Hook name => capability, list of capabilities, or a callable that gets the hook's arguments and returns capabilities. Read on `init` |
 | `role_right_sizer_screen_capability` | filter | `( string $cap, WP_Screen\|null $screen )`. The capability an admin screen visit counts as. `''` records nothing |
 | `role_right_sizer_ignored_capabilities` | filter | `( string[] $caps )`. Never counted as used, lost or unused. Default `exist` and `level_0` to `level_10` |
@@ -125,7 +126,7 @@ The report is built 100 users at a time. A build runs up to 20 batches in the re
 | `role_right_sizer_trial_wall_data` | filter | `( array $data, array\|null $trial )`. The `axle_wall` data of a refused REST request: `plugin`, `capability`, `message`, `action_label`, `request_route` |
 | `role_right_sizer_can_probe` | filter | `( bool $allowed, int $user_id )`. Whether the current user may run "Why can't they?" for a person. Default whether they may edit the person. WP-CLI always may |
 | `role_right_sizer_probe_ttl` | filter | `( int $seconds )`. How long the one-request cookie and session live. Default 120, 30 to 300 |
-| `role_right_sizer_probe_blocked_screens` | filter | `( string[] $files )`. Admin files that cannot be loaded as another person |
+| `role_right_sizer_probe_blocked_screens` | filter | `( string[] $files )`. Admin files that cannot be loaded as another person. An entry with a query (`admin.php?page=my-plugin&action=delete`) blocks targets that start with it |
 | `role_right_sizer_probe_presets` | filter | `( array $presets )`. The quick picks on the check form: `kind`, `target`, `method`, `label` |
 | `role_right_sizer_probe_fetch_url` | filter | `( string $url, string $kind )`. Where the request goes, for a site that cannot reach its own address |
 | `role_right_sizer_probe_request_args` | filter | `( array $args, string $kind )`. Arguments of that request, such as a Host header. The cookies cannot be changed |
