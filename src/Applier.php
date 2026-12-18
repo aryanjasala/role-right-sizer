@@ -85,7 +85,7 @@ final class Applier {
 			return new \WP_Error( 'role_right_sizer_last_admin', __( 'This is the last administrator, so the role stays.', 'role-right-sizer' ) );
 		}
 
-		if ( $current && ! current_user_can( 'promote_user', $user->ID ) ) {
+		if ( ! Access::can_manage_user( $user->ID ) ) {
 			return new \WP_Error( 'role_right_sizer_forbidden', __( 'Sorry, you are not allowed to change this user\'s role.', 'role-right-sizer' ) );
 		}
 
@@ -237,7 +237,7 @@ final class Applier {
 		if ( in_array( $this->recommender->skip_reason( $user ), array( 'excluded', 'excluded_role', 'super_admin' ), true ) ) {
 			return new \WP_Error( 'role_right_sizer_excluded', __( 'This user is on the exclude list.', 'role-right-sizer' ) );
 		}
-		if ( $current && ! current_user_can( 'promote_user', $user->ID ) ) {
+		if ( ! Access::can_manage_user( $user->ID ) ) {
 			return new \WP_Error( 'role_right_sizer_forbidden', __( 'Sorry, you are not allowed to change this user\'s role.', 'role-right-sizer' ) );
 		}
 		if ( (int) get_user_option( Trials::FLAG, $user->ID ) ) {
@@ -368,6 +368,9 @@ final class Applier {
 		if ( in_array( $role, $this->settings->excluded_roles(), true ) ) {
 			return new \WP_Error( 'role_right_sizer_excluded', __( 'This role is on the exclude list.', 'role-right-sizer' ) );
 		}
+		if ( ! Access::can_edit_role_cap( $role, $cap ) ) {
+			return new \WP_Error( 'role_right_sizer_forbidden_cap', __( 'You can only change a role\'s capability that you hold yourself.', 'role-right-sizer' ) );
+		}
 
 		$change = array(
 			'batch' => $batch,
@@ -450,7 +453,7 @@ final class Applier {
 				return new \WP_Error( 'role_right_sizer_gone', __( 'That user no longer exists.', 'role-right-sizer' ) );
 			}
 			$current = get_current_user_id();
-			if ( $current && ( $current === $user->ID || ! current_user_can( 'promote_user', $user->ID ) ) ) {
+			if ( ( $current && $current === $user->ID ) || ! Access::can_manage_user( $user->ID ) ) {
 				return new \WP_Error( 'role_right_sizer_forbidden', __( 'Sorry, you are not allowed to change this user\'s role.', 'role-right-sizer' ) );
 			}
 			$user->remove_cap( (string) $change['cap'] );
@@ -459,6 +462,9 @@ final class Applier {
 			if ( ! $role ) {
 				return new \WP_Error( 'role_right_sizer_gone', __( 'That role no longer exists.', 'role-right-sizer' ) );
 			}
+			if ( ! Access::can_edit_role_cap( (string) $change['role'], (string) $change['cap'] ) ) {
+				return new \WP_Error( 'role_right_sizer_forbidden_cap', __( 'You can only change a role\'s capability that you hold yourself.', 'role-right-sizer' ) );
+			}
 			$role->add_cap( (string) $change['cap'], true );
 		} else {
 			$user = get_userdata( (int) $change['user_id'] );
@@ -466,7 +472,7 @@ final class Applier {
 				return new \WP_Error( 'role_right_sizer_gone', __( 'That user no longer exists.', 'role-right-sizer' ) );
 			}
 			$current = get_current_user_id();
-			if ( $current && ( $current === $user->ID || ! current_user_can( 'promote_user', $user->ID ) ) ) {
+			if ( ( $current && $current === $user->ID ) || ! Access::can_manage_user( $user->ID ) ) {
 				return new \WP_Error( 'role_right_sizer_forbidden', __( 'Sorry, you are not allowed to change this user\'s role.', 'role-right-sizer' ) );
 			}
 
