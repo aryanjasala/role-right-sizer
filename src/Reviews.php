@@ -19,7 +19,7 @@ defined( 'ABSPATH' ) || exit;
  *
  * - `id`, `name`, `status` (`open` or `finished`), `started`, `by` (who started it, 0 for WP-CLI, -1 for a removed user)
  * - `due`: when it should be done (0 for no date), `reviewers`: user IDs who are asked to work on it, `reminded`: 0, 1 (due soon) or 2 (overdue)
- * - `entries`: `user_id => entry`, a snapshot of each account when the review started
+ * - `entries`: `user_id => entry`, a snapshot of each account when the review started. Kept apart from the list of reviews, in chunks of accounts of their own (see `entries_key()`), so one decision rewrites one chunk and not every review
  * - `finished`, `finished_by`, `batch`: when it was finished, by whom, and the change log batch its changes share
  *
  * An entry is an array:
@@ -33,6 +33,12 @@ defined( 'ABSPATH' ) || exit;
 final class Reviews implements Service {
 
 	public const OPTION = 'role_right_sizer_reviews';
+
+	/**
+	 * Start of the options that hold a review's entries: `<prefix><id>_i` is the index
+	 * (`user_id => chunk`), `<prefix><id>_<n>` is chunk `n`.
+	 */
+	public const ENTRIES_PREFIX = 'role_right_sizer_review_';
 
 	/**
 	 * Settings and limits.
@@ -119,8 +125,10 @@ final class Reviews implements Service {
 	 * @return array|null
 	 */
 	public function get( int $id ): ?array {
-		foreach ( $this->all() as $review ) {
+		foreach ( $this->load( false )['items'] as $review ) {
 			if ( (int) $review['id'] === $id ) {
+				$review['entries'] = $this->read_entries( $id, (array) $review['entries'] );
+
 				return $review;
 			}
 		}
@@ -134,9 +142,9 @@ final class Reviews implements Service {
 	 * @return array|null
 	 */
 	public function open(): ?array {
-		foreach ( $this->all() as $review ) {
+		foreach ( $this->load( false )['items'] as $review ) {
 			if ( 'open' === $review['status'] ) {
-				return $review;
+				return $this->get( (int) $review['id'] );
 			}
 		}
 
@@ -150,7 +158,7 @@ final class Reviews implements Service {
 	 */
 	public function last_finished(): int {
 		$last = 0;
-		foreach ( $this->all() as $review ) {
+		foreach ( $this->load( false )['items'] as $review ) {
 			if ( 'finished' === $review['status'] ) {
 				$last = max( $last, (int) $review['finished'] );
 			}
@@ -403,7 +411,7 @@ final class Reviews implements Service {
 			return $result;
 		}
 
-		$this->save_review( $result['review'] );
+		$this->save_entries( $result['review'], array( $user_id ) );
 
 		return $result['entry'];
 	}
@@ -426,6 +434,7 @@ final class Reviews implements Service {
 
 		$saved  = 0;
 		$errors = array();
+		$ids    = array();
 		foreach ( $decisions as $user_id => $row ) {
 			$user_id  = (int) $user_id;
 			$row      = (array) $row;
@@ -443,11 +452,12 @@ final class Reviews implements Service {
 				continue;
 			}
 			$review = $result['review'];
+			$ids[]  = $user_id;
 			++$saved;
 		}
 
 		if ( $saved ) {
-			$this->save_review( $review );
+			$this->save_entries( $review, $ids );
 		}
 
 		return array(
@@ -474,6 +484,7 @@ final class Reviews implements Service {
 		}
 
 		$count = 0;
+		$ids   = array();
 		foreach ( $review['entries'] as $user_id => $entry ) {
 			if ( '' !== $entry['decision'] || ! Access::can_view_user( (int) $user_id ) ) {
 				continue;
@@ -481,12 +492,13 @@ final class Reviews implements Service {
 			$result = $this->set_decision( $review, (int) $user_id, 'keep', '', '' );
 			if ( ! is_wp_error( $result ) ) {
 				$review = $result['review'];
+				$ids[]  = (int) $user_id;
 				++$count;
 			}
 		}
 
 		if ( $count ) {
-			$this->save_review( $review );
+			$this->save_entries( $review, $ids );
 		}
 
 		return $count;
@@ -603,7 +615,7 @@ final class Reviews implements Service {
 			return new \WP_Error( 'role_right_sizer_review_closed', __( 'A finished review is kept as evidence and cannot be discarded.', 'role-right-sizer' ) );
 		}
 
-		$log          = $this->load();
+		$log          = $this->load( false );
 		$log['items'] = array_values(
 			array_filter(
 				$log['items'],
@@ -613,6 +625,7 @@ final class Reviews implements Service {
 			)
 		);
 		$this->save( $log );
+		$this->delete_entries( $id );
 
 		/**
 		 * Fires after an open review was discarded.
@@ -717,6 +730,7 @@ final class Reviews implements Service {
 	public function erase( int $user_id ): bool {
 		$log     = $this->load();
 		$changed = false;
+		$touched = array();
 		foreach ( $log['items'] as $index => $review ) {
 			$item = $review;
 			if ( isset( $item['entries'][ $user_id ] ) && empty( $item['entries'][ $user_id ]['erased'] ) ) {
@@ -733,11 +747,13 @@ final class Reviews implements Service {
 						'erased'      => true,
 					)
 				);
+				$touched[ $index ][]         = $user_id;
 				$changed                     = true;
 			}
 			foreach ( $item['entries'] as $key => $entry ) {
 				if ( (int) $entry['reviewer'] === $user_id ) {
 					$item['entries'][ $key ]['reviewer'] = -1;
+					$touched[ $index ][]                 = (int) $key;
 					$changed                             = true;
 				}
 			}
@@ -755,6 +771,9 @@ final class Reviews implements Service {
 		}
 
 		if ( $changed ) {
+			foreach ( $touched as $index => $ids ) {
+				$this->save_entries( $log['items'][ $index ], array_values( array_unique( $ids ) ) );
+			}
 			$this->save( $log );
 		}
 
@@ -1331,11 +1350,12 @@ final class Reviews implements Service {
 		 * @param int $keep Default 20, which is five years of quarterly reviews. The newest are kept.
 		 */
 		$keep = Settings::clamp( apply_filters( 'role_right_sizer_review_keep', 20 ), 20, 1, 500 );
-		$log  = $this->load();
+		$log  = $this->load( false );
 		$seen = 0;
 		$kept = array();
 		foreach ( $log['items'] as $review ) {
 			if ( 'finished' === $review['status'] && ++$seen > $keep ) {
+				$this->delete_entries( (int) $review['id'] );
 				continue;
 			}
 			$kept[] = $review;
@@ -1516,22 +1536,34 @@ final class Reviews implements Service {
 	 * @return array The review as saved.
 	 */
 	private function add( array $review ): array {
-		$log          = $this->load();
+		$log          = $this->load( false );
 		$review['id'] = $log['next'];
 		$log['next']  = $review['id'] + 1;
-		$log['items'] = array_merge( array( $review ), $log['items'] );
+		$this->store_all( $review );
+		$log['items'] = array_merge( array( array_merge( $review, array( 'entries' => array() ) ) ), $log['items'] );
 		$this->save( $log );
 
 		return $review;
 	}
 
 	/**
-	 * Saves a changed review.
+	 * Saves a changed review: its details in the list, and every entry in its chunks.
 	 *
 	 * @param array $review The review.
 	 */
 	private function save_review( array $review ): void {
-		$log = $this->load();
+		$this->store_all( $review );
+		$this->save_details( $review );
+	}
+
+	/**
+	 * Saves only a review's details (status, dates, who) in the list, which is small.
+	 *
+	 * @param array $review The review. Its entries are not saved by this.
+	 */
+	private function save_details( array $review ): void {
+		$review['entries'] = array();
+		$log               = $this->load( false );
 		foreach ( $log['items'] as $index => $item ) {
 			if ( (int) $item['id'] === (int) $review['id'] ) {
 				$log['items'][ $index ] = $review;
@@ -1541,11 +1573,169 @@ final class Reviews implements Service {
 	}
 
 	/**
+	 * Saves changed entries only: the chunks that hold them, not the whole review.
+	 *
+	 * A review stored the old way, inside the list, moves to chunks on its first save.
+	 *
+	 * @param array $review The review, with its entries.
+	 * @param int[] $ids    The accounts whose entries changed.
+	 */
+	private function save_entries( array $review, array $ids ): void {
+		$id    = (int) $review['id'];
+		$index = get_option( $this->entries_key( $id, 'i' ), false );
+		if ( ! is_array( $index ) ) {
+			$this->save_review( $review );
+
+			return;
+		}
+
+		$chunks = array();
+		foreach ( $ids as $user_id ) {
+			if ( isset( $index[ $user_id ], $review['entries'][ $user_id ] ) ) {
+				$chunks[ (int) $index[ $user_id ] ][ $user_id ] = $review['entries'][ $user_id ];
+			}
+		}
+		foreach ( $chunks as $chunk => $changed ) {
+			$stored = get_option( $this->entries_key( $id, (string) $chunk ), array() );
+			update_option( $this->entries_key( $id, (string) $chunk ), array_replace( is_array( $stored ) ? $stored : array(), $changed ), false );
+		}
+	}
+
+	/**
+	 * Writes every entry of a review into chunks and the index that says where each one is.
+	 *
+	 * @param array $review The review, with its entries.
+	 */
+	private function store_all( array $review ): void {
+		$id  = (int) $review['id'];
+		$old = get_option( $this->entries_key( $id, 'i' ), false );
+
+		/**
+		 * Filters how many accounts of a review are kept in one stored chunk.
+		 *
+		 * One decision rewrites one chunk, so a smaller number writes less per click and stores more rows.
+		 *
+		 * @param int $size Default 250.
+		 */
+		$size   = Settings::clamp( apply_filters( 'role_right_sizer_review_chunk_size', 250 ), 250, 25, 2000 );
+		$index  = array();
+		$chunks = array();
+		$count  = 0;
+		foreach ( (array) $review['entries'] as $user_id => $entry ) {
+			$chunk                              = intdiv( $count++, $size );
+			$index[ (int) $user_id ]            = $chunk;
+			$chunks[ $chunk ][ (int) $user_id ] = $entry;
+		}
+
+		foreach ( $chunks as $chunk => $entries ) {
+			update_option( $this->entries_key( $id, (string) $chunk ), $entries, false );
+		}
+		update_option( $this->entries_key( $id, 'i' ), $index, false );
+
+		// A review that now needs fewer chunks leaves none behind.
+		if ( is_array( $old ) ) {
+			foreach ( array_diff( array_unique( array_values( $old ) ), array_keys( $chunks ) ) as $chunk ) {
+				delete_option( $this->entries_key( $id, (string) $chunk ) );
+			}
+		}
+	}
+
+	/**
+	 * The entries of a review, in the order of the snapshot.
+	 *
+	 * @param int   $id     Review ID.
+	 * @param array $inline Entries stored the old way, inside the list. Used when the review has no chunks.
+	 * @return array<int, array>
+	 */
+	private function read_entries( int $id, array $inline ): array {
+		$index = get_option( $this->entries_key( $id, 'i' ), false );
+		if ( ! is_array( $index ) ) {
+			return self::fill_entries( $inline );
+		}
+
+		$chunks = array_unique( array_map( 'intval', array_values( $index ) ) );
+		sort( $chunks );
+		$entries = array();
+		foreach ( $chunks as $chunk ) {
+			$stored = get_option( $this->entries_key( $id, (string) $chunk ), array() );
+			foreach ( is_array( $stored ) ? $stored : array() as $user_id => $entry ) {
+				$entries[ (int) $user_id ] = $entry;
+			}
+		}
+
+		return self::fill_entries( $entries );
+	}
+
+	/**
+	 * Removes a review's entries from the database.
+	 *
+	 * @param int $id Review ID.
+	 */
+	private function delete_entries( int $id ): void {
+		$index = get_option( $this->entries_key( $id, 'i' ), false );
+		if ( is_array( $index ) ) {
+			foreach ( array_unique( array_map( 'intval', array_values( $index ) ) ) as $chunk ) {
+				delete_option( $this->entries_key( $id, (string) $chunk ) );
+			}
+		}
+		delete_option( $this->entries_key( $id, 'i' ) );
+	}
+
+	/**
+	 * The option name of a review's index (`i`) or one of its chunks.
+	 *
+	 * @param int    $id   Review ID.
+	 * @param string $part `i` or the chunk number.
+	 * @return string
+	 */
+	private function entries_key( int $id, string $part ): string {
+		return self::ENTRIES_PREFIX . $id . '_' . $part;
+	}
+
+	/**
+	 * Gives every entry every key.
+	 *
+	 * @param array $entries Entries by user ID.
+	 * @return array<int, array>
+	 */
+	private static function fill_entries( array $entries ): array {
+		$out = array();
+		foreach ( $entries as $key => $entry ) {
+			$out[ (int) $key ] = array_merge(
+				array(
+					'user_id'     => (int) $key,
+					'login'       => '',
+					'name'        => '',
+					'roles'       => array(),
+					'last_login'  => 0,
+					'last_active' => 0,
+					'used'        => array(),
+					'type'        => '',
+					'proposed'    => null,
+					'lost'        => array(),
+					'decision'    => '',
+					'role'        => '',
+					'note'        => '',
+					'reviewer'    => 0,
+					'decided'     => 0,
+					'result'      => array(),
+					'erased'      => false,
+				),
+				(array) $entry
+			);
+		}
+
+		return $out;
+	}
+
+	/**
 	 * The stored reviews, each with every key present.
 	 *
+	 * @param bool $entries Whether to read every review's entries too. Without them `entries` holds only what an
+	 *                      older version stored inside the list, so saving the list again moves it to chunks.
 	 * @return array{next: int, nudged: int, items: array[]}
 	 */
-	private function load(): array {
+	private function load( bool $entries = true ): array {
 		$log = get_option( self::OPTION, array() );
 		$log = is_array( $log ) ? $log : array();
 
@@ -1554,7 +1744,7 @@ final class Reviews implements Service {
 			if ( ! is_array( $review ) || ! isset( $review['id'] ) ) {
 				continue;
 			}
-			$review  = array_merge(
+			$review = array_merge(
 				array(
 					'name'        => '',
 					'status'      => 'open',
@@ -1570,33 +1760,10 @@ final class Reviews implements Service {
 				),
 				$review
 			);
-			$entries = array();
-			foreach ( (array) $review['entries'] as $key => $entry ) {
-				$entries[ (int) $key ] = array_merge(
-					array(
-						'user_id'     => (int) $key,
-						'login'       => '',
-						'name'        => '',
-						'roles'       => array(),
-						'last_login'  => 0,
-						'last_active' => 0,
-						'used'        => array(),
-						'type'        => '',
-						'proposed'    => null,
-						'lost'        => array(),
-						'decision'    => '',
-						'role'        => '',
-						'note'        => '',
-						'reviewer'    => 0,
-						'decided'     => 0,
-						'result'      => array(),
-						'erased'      => false,
-					),
-					(array) $entry
-				);
+			if ( $entries ) {
+				$review['entries'] = $this->read_entries( (int) $review['id'], (array) $review['entries'] );
 			}
-			$review['entries'] = $entries;
-			$items[]           = $review;
+			$items[] = $review;
 		}
 
 		return array(
@@ -1607,11 +1774,20 @@ final class Reviews implements Service {
 	}
 
 	/**
-	 * Saves the log.
+	 * Saves the list of reviews, without their entries.
+	 *
+	 * Entries still inside an item (an older version stored them there) are moved to their own chunks first.
 	 *
 	 * @param array $log Log.
 	 */
 	private function save( array $log ): void {
+		foreach ( $log['items'] as $index => $review ) {
+			if ( ! empty( $review['entries'] ) && ! is_array( get_option( $this->entries_key( (int) $review['id'], 'i' ), false ) ) ) {
+				$this->store_all( $review );
+			}
+			$log['items'][ $index ]['entries'] = array();
+		}
+
 		update_option( self::OPTION, $log, false );
 	}
 }
