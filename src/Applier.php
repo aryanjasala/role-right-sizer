@@ -471,6 +471,10 @@ final class Applier {
 			}
 
 			$before = array_values( array_map( 'strval', (array) $change['before'] ) );
+			if ( $current && array_diff( $before, Prober::editable_roles() ) ) {
+				return new \WP_Error( 'role_right_sizer_fix_role', __( 'You are not allowed to give back one of the roles this change took away.', 'role-right-sizer' ) );
+			}
+
 			$this->assign( $user, $before[0] ?? '' );
 			foreach ( array_slice( $before, 1 ) as $role ) {
 				$user->add_role( $role );
