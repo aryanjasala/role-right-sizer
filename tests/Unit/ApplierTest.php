@@ -95,7 +95,7 @@ final class ApplierTest extends PluginTestCase {
 		$applier = $this->applier();
 		$change  = $applier->apply_user( 5 );
 
-		$this->add_role( 'hr', array( 'read', 'promote_users' ) );
+		$this->add_role( 'hr', array( 'read', 'promote_users', 'edit_users' ) );
 		$this->add_user( 9, array( 'hr' ) );
 		$this->current_user = 9;
 
@@ -127,6 +127,42 @@ final class ApplierTest extends PluginTestCase {
 
 		$this->assertIsArray( $applier->undo( $change['id'] ) );
 		$this->assertSame( array( 'administrator' ), $this->users[5]->roles );
+	}
+
+	public function test_a_person_who_may_promote_but_not_edit_the_account_cannot_change_it(): void {
+		$this->add_role( 'hr', array( 'read', 'promote_users' ) );
+		$this->add_user( 9, array( 'hr' ) );
+		$this->current_user = 9;
+		$applier            = $this->applier();
+
+		$this->assertSame( 'role_right_sizer_forbidden', $applier->apply_user( 5 )->get_error_code() );
+		$this->assertSame( 'role_right_sizer_forbidden', $applier->apply_fix( 5, 'cap', 'read' )->get_error_code() );
+		$this->assertSame( array( 'administrator' ), $this->users[5]->roles );
+	}
+
+	public function test_a_capability_leaves_a_role_only_for_someone_who_holds_it_or_manages_options(): void {
+		$this->add_role( 'shop_editor', array( 'read', 'edit_posts', 'view_shop_reports' ) );
+		$this->add_user( 6, array( 'shop_editor' ) );
+		$this->used( 6, array( 'edit_posts' => 1 ) );
+		$this->active( 6, 1 );
+		$this->had( 'shop_editor', array( 'read', 'edit_posts', 'view_shop_reports' ), 60 );
+		$applier = $this->applier();
+		$this->report->rebuild();
+
+		$this->add_role( 'hr', array( 'read', 'promote_users', 'edit_users' ) );
+		$this->add_user( 9, array( 'hr' ) );
+		$this->current_user = 9;
+		$refused            = $applier->apply_role_cap( 'shop_editor', 'view_shop_reports' );
+		$this->assertSame( 'role_right_sizer_forbidden_cap', $refused->get_error_code() );
+		$this->assertTrue( $this->roles['shop_editor']->has_cap( 'view_shop_reports' ) );
+
+		$this->current_user = 1;
+		$change             = $applier->apply_role_cap( 'shop_editor', 'view_shop_reports' );
+		$this->assertIsArray( $change );
+
+		$this->current_user = 9;
+		$this->assertSame( 'role_right_sizer_forbidden_cap', $applier->undo( $change['id'] )->get_error_code() );
+		$this->assertFalse( $this->roles['shop_editor']->has_cap( 'view_shop_reports' ) );
 	}
 
 	public function test_you_cannot_change_yourself(): void {
