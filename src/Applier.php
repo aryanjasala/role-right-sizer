@@ -265,6 +265,10 @@ final class Applier {
 			$change['after']  = $before;
 			$change['cap']    = $value;
 			$change['gained'] = array( $value );
+			if ( array_key_exists( $value, (array) $user->caps ) && ! $user->caps[ $value ] ) {
+				// An explicit deny was stored. Undo puts it back instead of deleting it.
+				$change['cap_before'] = false;
+			}
 
 			$this->before_apply( $change, $user );
 			$user->add_cap( $value, true );
@@ -456,7 +460,11 @@ final class Applier {
 			if ( ( $current && $current === $user->ID ) || ! Access::can_manage_user( $user->ID ) ) {
 				return new \WP_Error( 'role_right_sizer_forbidden', __( 'Sorry, you are not allowed to change this user\'s role.', 'role-right-sizer' ) );
 			}
-			$user->remove_cap( (string) $change['cap'] );
+			if ( array_key_exists( 'cap_before', $change ) && false === $change['cap_before'] ) {
+				$user->add_cap( (string) $change['cap'], false );
+			} else {
+				$user->remove_cap( (string) $change['cap'] );
+			}
 		} elseif ( 'unused_cap' === $change['kind'] ) {
 			$role = get_role( (string) $change['role'] );
 			if ( ! $role ) {
