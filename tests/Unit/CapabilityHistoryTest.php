@@ -131,12 +131,12 @@ final class CapabilityHistoryTest extends PluginTestCase {
 	}
 
 	public function test_owners_from_an_active_plugin_by_name_and_a_registered_taxonomy(): void {
-		$this->options['active_plugins'] = array( 'agent-governance/agent-governance.php', 'abc/abc.php' );
+		$this->options['active_plugins'] = array( 'axle-agent-approvals/axle-agent-approvals.php', 'abc/abc.php' );
 		Functions\when( 'get_plugins' )->justReturn(
 			array(
-				'agent-governance/agent-governance.php' => array( 'Name' => 'Agent Governance' ),
-				'abc/abc.php'                           => array( 'Name' => 'ABC' ),
-				'woocommerce/woocommerce.php'           => array( 'Name' => 'WooCommerce' ),
+				'axle-agent-approvals/axle-agent-approvals.php' => array( 'Name' => 'Axle Agent Approvals' ),
+				'abc/abc.php'                                   => array( 'Name' => 'ABC' ),
+				'woocommerce/woocommerce.php'                   => array( 'Name' => 'WooCommerce' ),
 			)
 		);
 		Functions\when( 'get_taxonomies' )->justReturn(
@@ -149,7 +149,7 @@ final class CapabilityHistoryTest extends PluginTestCase {
 		);
 		$owners = new CapabilityOwners();
 
-		$this->assertSame( array( 'type' => 'plugin', 'id' => 'agent-governance/agent-governance.php', 'name' => 'Agent Governance', 'active' => true ), $owners->owner( 'editor', 'agent_governance_approve' ) );
+		$this->assertSame( array( 'type' => 'plugin', 'id' => 'axle-agent-approvals/axle-agent-approvals.php', 'name' => 'Axle Agent Approvals', 'active' => true ), $owners->owner( 'editor', 'axle_agent_approvals_approve' ) );
 		$this->assertSame( 'taxonomy', $owners->owner( 'editor', 'manage_product_terms' )['type'] );
 		// WooCommerce is installed but not active: its name in a capability says nothing.
 		$this->assertNull( $owners->owner( 'editor', 'manage_woocommerce' ) );
@@ -157,6 +157,25 @@ final class CapabilityHistoryTest extends PluginTestCase {
 		$this->assertNull( $owners->owner( 'editor', 'abc_reports' ) );
 		// Recorded at the time: installed but inactive.
 		$this->assertSame( array( 'type' => 'plugin', 'id' => 'woocommerce/woocommerce.php', 'name' => 'WooCommerce', 'active' => false ), $owners->owner( 'editor', 'manage_woocommerce', 'woocommerce' ) );
+	}
+
+	public function test_the_approver_capability_belongs_to_axle_agent_approvals_or_to_agent_governance_on_a_site_still_on_1_0_0(): void {
+		$plugins = array(
+			'axle-agent-approvals/axle-agent-approvals.php' => array( 'Name' => 'Axle Agent Approvals' ),
+			'agent-governance/agent-governance.php'         => array( 'Name' => 'Agent Governance' ),
+		);
+		Functions\when( 'get_plugins' )->justReturn( $plugins );
+
+		$this->options['active_plugins'] = array( 'agent-governance/agent-governance.php' );
+		$owners                          = new CapabilityOwners();
+		$this->assertSame( array( 'type' => 'plugin', 'id' => 'agent-governance/agent-governance.php', 'name' => 'Agent Governance', 'active' => true ), $owners->owner( 'editor', 'agent_governance_approve' ) );
+		$this->assertNull( $owners->owner( 'editor', 'axle_agent_approvals_approve' ) );
+
+		$this->options['active_plugins'] = array( 'axle-agent-approvals/axle-agent-approvals.php' );
+		$owners                          = new CapabilityOwners();
+		$this->assertSame( array( 'type' => 'plugin', 'id' => 'axle-agent-approvals/axle-agent-approvals.php', 'name' => 'Axle Agent Approvals', 'active' => true ), $owners->owner( 'editor', 'axle_agent_approvals_approve' ) );
+		// Axle Agent Approvals moves the old capability to the new one, so one left behind is not in use.
+		$this->assertNull( $owners->owner( 'editor', 'agent_governance_approve' ) );
 	}
 
 	public function test_the_owner_takes_a_filter_and_bad_values_mean_unknown(): void {

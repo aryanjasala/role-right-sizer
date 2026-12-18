@@ -2,9 +2,9 @@
 Contributors: aryanjasala
 Tags: roles, capabilities, user roles, security, permissions
 Requires at least: 6.6
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,7 +21,7 @@ Role Right-Sizer records which capabilities each person actually uses, then reco
 * **Never logged in**: accounts with no login since tracking began, listed on their own.
 * **Unused capabilities on roles**: capabilities a role grants that none of its users used, usually left behind by a plugin. They are grouped by role and by the plugin they belong to, and you remove them from the role in one go.
 
-* **Trials**: not sure? Give someone the smaller role for 14 days. Role Right-Sizer records what they could not do, such as a screen they could not open or a page by another author they could not edit. They see a message with a button to ask for their access back. You restore the old role, extend the trial or make it permanent.
+* **Trials**: when you are not sure, give someone the smaller role for 14 days. Role Right-Sizer records what they could not do, such as a screen they could not open or a page by another author they could not edit. They see a message with a button to ask for their access back. You restore the old role, extend the trial or make it permanent.
 * **Access reviews**: once a quarter, go through every account and choose Keep, Reduce or Remove access, with a note. Progress is saved, several reviewers can work on one review, and a due date sends reminders. Finishing applies the decisions through the change log, so Undo works, and gives you a CSV and a printable report to hand to your auditor.
 
 * **Why can't they?**: an editor writes "I can't upload images". Choose "Check what Pat can do" on Users or on their profile. Role Right-Sizer tries a screen or a REST route as Pat for a moment, without signing in as them and without saving anything, and tells you which capability stopped it, which roles have it and the smallest fix. You can give that one capability, or one more role, behind a confirmation, and Undo takes it away.
@@ -30,7 +30,7 @@ Nothing changes until you apply a recommendation or start a trial. You see every
 
 Free and open source under the GPL. No pro version, no upsells, no ads in wp-admin, no tracking. And it stays that way.
 
-= How usage is recorded =
+= Usage recording =
 
 * Saving, publishing and deleting posts, managing plugins, themes, users, terms, comments, menus and the Customizer, imports, exports and settings screens: each event counts as use of the exact capability WordPress checked for it.
 * Opening an admin screen counts as use of the capability its menu entry needs.
@@ -60,7 +60,7 @@ It is cheap enough for busy sites: everything is collected in memory and written
 * On WordPress 6.9 and later, abilities let AI agents read the recommendations and the change log, apply one, undo it, run a trial, and check why a person cannot do something, with the same protections. They can also list access reviews and export their evidence, but never decide one.
 * A CSV download of every user you may edit, with their role, recommended role, last activity and the capabilities they used. Someone who may open the screen but not edit an account never sees that account's capabilities, in the screen, the CSV, REST or an ability.
 * A Site Health check that says when accounts have more access than they use, when a trial is over and waits for a decision, or when it is time for the next access review. Leftover capabilities on roles are mentioned as housekeeping, not as a security issue.
-* With Agent Governance active, an approver sees what a held change would do before approving it.
+* With Axle Agent Approvals active, an approver sees what a held change would do before approving it.
 
 = Privacy =
 
@@ -131,6 +131,9 @@ Yes, as long as it is in the log, which keeps the last 500 changes. Undo puts ba
 7. Why can't they? Trying an upload as a subscriber: the capability that refused it, the roles that have it, and the smallest fix behind a confirmation.
 
 == Changelog ==
+
+= 1.1.0 =
+* New: wrap long code values on small screens and prefix the UI asset handles
 
 = 1.0.0 =
 * First release.

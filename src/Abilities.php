@@ -114,12 +114,14 @@ final class Abilities implements Service {
 
 		add_action( 'wp_abilities_api_categories_init', array( $this, 'register_category' ) );
 		add_action( 'wp_abilities_api_init', array( $this, 'register_abilities' ) );
-		// What an approver sees when Agent Governance holds one of these calls.
+		// What an approver sees when Axle Agent Approvals holds one of these calls.
+		add_filter( 'axle_agent_approvals_dry_run', array( $this, 'dry_run' ), 10, 2 );
+		// The same filter in 1.0.0, when it was called Agent Governance.
 		add_filter( 'agent_governance_dry_run', array( $this, 'dry_run' ), 10, 2 );
 	}
 
 	/**
-	 * Registers the category.
+	 * Registers the Role Right-Sizer category the abilities belong to.
 	 */
 	public function register_category(): void {
 		if ( ! function_exists( 'wp_register_ability_category' ) ) {
@@ -136,7 +138,7 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * Registers the abilities.
+	 * Registers the 14 abilities, from get-recommendations to keep-trial.
 	 */
 	public function register_abilities(): void {
 		$can_manage = static function (): bool {
@@ -1216,8 +1218,11 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * The preview Agent Governance shows before someone approves a held call
+	 * The preview Axle Agent Approvals shows before someone approves a held call
 	 * to apply-recommendation or undo-change. Works it out without changing anything.
+	 *
+	 * A preview already made is passed through, so a call that runs through both
+	 * the new and the old filter name is worked out once.
 	 *
 	 * @param mixed $preview Null, or a preview another plugin made.
 	 * @param mixed $call    source, target, method, kind and input.
@@ -1383,7 +1388,7 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * Preview of give-access.
+	 * What a give-access call would change, for the dry run.
 	 *
 	 * @param array $input Ability input.
 	 * @return array
@@ -1412,7 +1417,7 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * Preview of start-trial.
+	 * What a start-trial call would change, for the dry run.
 	 *
 	 * @param array $input Ability input.
 	 * @return array
@@ -1453,7 +1458,7 @@ final class Abilities implements Service {
 	}
 
 	/**
-	 * Preview of restore-trial.
+	 * What a restore-trial call would change, for the dry run.
 	 *
 	 * @param array $input Ability input.
 	 * @return array

@@ -226,8 +226,8 @@ final class RecommenderTest extends PluginTestCase {
 	}
 
 	public function test_capabilities_on_the_administrator_role_or_any_role_with_manage_options_are_never_suggested(): void {
-		$this->add_role( 'site_owner', array( 'read', 'manage_options', 'agent_governance_approve' ) );
-		$this->roles['administrator']->add_cap( 'agent_governance_approve' );
+		$this->add_role( 'site_owner', array( 'read', 'manage_options', 'axle_agent_approvals_approve' ) );
+		$this->roles['administrator']->add_cap( 'axle_agent_approvals_approve' );
 		$this->roles['administrator']->add_cap( 'manage_woocommerce' );
 		$this->assertSame( array( 'administrator', 'site_owner' ), Recommender::protected_roles() );
 
@@ -246,14 +246,14 @@ final class RecommenderTest extends PluginTestCase {
 	}
 
 	public function test_the_protected_roles_take_a_filter(): void {
-		$this->roles['administrator']->add_cap( 'agent_governance_approve' );
+		$this->roles['administrator']->add_cap( 'axle_agent_approvals_approve' );
 
 		Filters\expectApplied( 'role_right_sizer_protected_roles' )->once()->with( array( 'administrator' ) )->andReturn( array( 'editor', 7, '' ) );
 		$protected = Recommender::protected_roles();
 		$this->assertSame( array( 'editor' ), $protected );
 
 		$found = Recommender::unused_role_caps( array(), array( 'administrator' => 1 ), Recommender::role_caps(), array_merge( ( new Settings() )->ignored_capabilities(), Recommender::core_capabilities() ), array(), $protected );
-		$this->assertSame( array( 'agent_governance_approve' ), array_column( $found, 'cap' ) );
+		$this->assertSame( array( 'axle_agent_approvals_approve' ), array_column( $found, 'cap' ) );
 	}
 
 	public function test_a_capability_only_counts_as_unused_once_it_was_on_the_role_for_the_whole_window(): void {

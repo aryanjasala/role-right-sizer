@@ -6,6 +6,8 @@ const OPTIONS = [ 'role_right_sizer_settings', 'role_right_sizer_report', 'role_
 // Capabilities the tests put on core roles, taken off again in reset().
 const TEST_CAPS = [ [ 'administrator', 'rrs_e2e_approve' ] ];
 const LOGINS = [ 'pat', 'sam', 'olive', 'gus', 'casey', 'jo' ];
+// A notice in the block editor: .components-notice up to WordPress 7.1, .notices-inline-notices__notice from 7.2.
+const EDITOR_NOTICE = '.components-notice, .notices-inline-notices__notice';
 
 /** Runs WP-CLI and returns what it printed, whether it succeeded or not. */
 const wpTry = ( ...args ) => {
@@ -515,6 +517,20 @@ test.describe( 'Role Right-Sizer', () => {
 		expect( Object.keys( json( "get_user_option( 'role_right_sizer_abilities', 1 )" ) ) ).toEqual( expect.arrayContaining( [ 'role-right-sizer/get-recommendations', 'role-right-sizer/apply-recommendation' ] ) );
 	} );
 
+	test( 'Axle Agent Approvals, and Agent Governance 1.0.0 by its old filter name, get a preview of a held call', () => {
+		test.skip( 'yes' !== wpEval( "echo function_exists( 'wp_register_ability' ) ? 'yes' : 'no';" ), 'The Abilities API needs WordPress 6.9.' );
+		const call = "array( 'source' => 'ability', 'target' => 'role-right-sizer/apply-recommendation', 'method' => 'POST', 'kind' => 'destructive', 'input' => array( 'role' => 'administrator', 'capability' => 'manage_options' ) )";
+
+		const previews = [ 'axle_agent_approvals_dry_run', 'agent_governance_dry_run' ].map( ( filter ) => json( `apply_filters( '${ filter }', null, ${ call } )` ) );
+		expect( previews[ 0 ].summary ).toContain( 'never removed from the administrator role' );
+		expect( previews[ 1 ] ).toEqual( previews[ 0 ] );
+
+		// Run through both names one after the other, the first preview comes back as it is.
+		expect( json( `apply_filters( 'agent_governance_dry_run', array( 'summary' => 'Theirs' ), ${ call } )` ) ).toEqual( { summary: 'Theirs' } );
+		expect( json( `apply_filters( 'agent_governance_dry_run', apply_filters( 'axle_agent_approvals_dry_run', null, ${ call } ), ${ call } )` ) ).toEqual( previews[ 0 ] );
+		expect( wpEval( "echo get_role( 'administrator' )->has_cap( 'manage_options' ) ? 'yes' : 'no';" ) ).toBe( 'yes' );
+	} );
+
 	test( 'tries the smaller role, records what the person could not do, and gives the old role back', async ( { browser, page } ) => {
 		await patWorksLikeAnEditor( browser );
 		trackingStarted( 40 );
@@ -854,7 +870,7 @@ test.describe( 'Role Right-Sizer', () => {
 			}
 		} );
 		expect( refusal ).toMatchObject( { plugin: 'role-right-sizer', capability: 'create_users', action_label: 'Request my access back', request_route: 'role-right-sizer/v1/trial/request-access' } );
-		const notice = pat.page.locator( '.components-notice', { hasText: 'Your access was reduced' } );
+		const notice = pat.page.locator( EDITOR_NOTICE, { hasText: 'Your access was reduced' } );
 		await expect( notice ).toBeVisible();
 		expect( requested() ).toBe( 0 );
 		await notice.getByRole( 'button', { name: 'Request my access back' } ).click();

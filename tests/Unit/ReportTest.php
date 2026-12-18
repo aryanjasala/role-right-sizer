@@ -70,9 +70,9 @@ final class ReportTest extends PluginTestCase {
 	}
 
 	public function test_plugin_capabilities_on_the_administrator_role_and_new_capabilities_are_not_listed(): void {
-		// What QA found: Agent Governance's and WooCommerce's capabilities on Administrator, and WooCommerce's
+		// What QA found: Axle Agent Approvals' and WooCommerce's capabilities on Administrator, and WooCommerce's
 		// on a role minutes after it was installed, all listed as unused.
-		$this->roles['administrator']->add_cap( 'agent_governance_approve' );
+		$this->roles['administrator']->add_cap( 'axle_agent_approvals_approve' );
 		$this->roles['administrator']->add_cap( 'manage_woocommerce' );
 		$this->add_role( 'shop_editor', array( 'read', 'view_shop_reports', 'edit_shop_orders' ) );
 		$this->add_user( 1, array( 'administrator' ) );
@@ -82,7 +82,7 @@ final class ReportTest extends PluginTestCase {
 		$this->active( 2, 1 );
 		$this->add_user( 6, array( 'shop_editor' ) );
 		$this->active( 6, 1 );
-		$this->had( 'administrator', array( 'agent_governance_approve', 'manage_woocommerce' ), 60 );
+		$this->had( 'administrator', array( 'axle_agent_approvals_approve', 'manage_woocommerce' ), 60 );
 		$this->had( 'shop_editor', array( 'read', 'view_shop_reports' ), 60 );
 		$this->had( 'shop_editor', array( 'edit_shop_orders' ), 0, 'woocommerce' );
 

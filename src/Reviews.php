@@ -1478,7 +1478,7 @@ final class Reviews implements Service {
 	}
 
 	/**
-	 * URL of a review.
+	 * The admin address of a review, for links in its emails.
 	 *
 	 * @param array $review The review.
 	 * @return string

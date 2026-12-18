@@ -3,7 +3,7 @@
  * Plugin Name:       Role Right-Sizer
  * Plugin URI:        https://wordpress.org/plugins/role-right-sizer/
  * Description:       Records which capabilities each user actually uses, then recommends the smallest role that covers it. Spots dormant accounts and unused capabilities on roles, and every change it makes can be undone in one click.
- * Version:           1.0.0
+ * Version:           1.1.0
  * Requires at least: 6.6
  * Requires PHP:      7.4
  * Author:            Aryan Jasala
@@ -19,7 +19,7 @@ namespace AryanX\Axle\RoleRightSizer;
 
 defined( 'ABSPATH' ) || exit;
 
-const VERSION     = '1.0.0';
+const VERSION     = '1.1.0';
 const PLUGIN_FILE = __FILE__;
 
 // PSR-4: AryanX\Axle\RoleRightSizer\Foo\Bar lives in src/Foo/Bar.php.
