@@ -827,6 +827,7 @@ final class Reviews implements Service {
 						'last_login'  => 0,
 						'last_active' => 0,
 						'used'        => array(),
+						'keys'        => array(),
 						'note'        => '',
 						'erased'      => true,
 					)
@@ -894,7 +895,7 @@ final class Reviews implements Service {
 	 * @return string[]
 	 */
 	public static function csv_columns(): array {
-		return array( 'review_id', 'review_name', 'review_status', 'review_started', 'review_finished', 'user_id', 'user_login', 'display_name', 'roles_at_review', 'last_login', 'last_active', 'used_capabilities', 'recommendation', 'recommended_role', 'decision', 'role_chosen', 'note', 'decided_by', 'decided_at', 'outcome', 'outcome_detail', 'roles_after', 'capabilities_lost', 'change_id', 'change_undone' );
+		return array( 'review_id', 'review_name', 'review_status', 'review_started', 'review_finished', 'user_id', 'user_login', 'display_name', 'roles_at_review', 'last_login', 'last_active', 'used_capabilities', 'recommendation', 'recommended_role', 'decision', 'role_chosen', 'note', 'decided_by', 'decided_at', 'outcome', 'outcome_detail', 'roles_after', 'capabilities_lost', 'change_id', 'change_undone', 'application_passwords', 'sessions', 'last_key_use', 'last_key_ip', 'keys_revoked' );
 	}
 
 	/**
@@ -913,31 +914,36 @@ final class Reviews implements Service {
 		$change = ! empty( $result['change_id'] ) ? $this->changes->get( (int) $result['change_id'] ) : null;
 
 		return array(
-			'review_id'         => (int) $review['id'],
-			'review_name'       => (string) $review['name'],
-			'review_status'     => (string) $review['status'],
-			'review_started'    => self::utc( (int) $review['started'] ),
-			'review_finished'   => self::utc( (int) $review['finished'] ),
-			'user_id'           => (int) $entry['user_id'],
-			'user_login'        => (string) $entry['login'],
-			'display_name'      => (string) $entry['name'],
-			'roles_at_review'   => implode( ' ', (array) $entry['roles'] ),
-			'last_login'        => self::utc( (int) $entry['last_login'] ),
-			'last_active'       => self::utc( (int) $entry['last_active'] ),
-			'used_capabilities' => implode( '; ', $used ),
-			'recommendation'    => (string) $entry['type'],
-			'recommended_role'  => null === $entry['proposed'] ? '' : ( '' === $entry['proposed'] ? 'none' : (string) $entry['proposed'] ),
-			'decision'          => (string) $entry['decision'],
-			'role_chosen'       => 'reduce' === $entry['decision'] ? (string) $entry['role'] : ( 'remove' === $entry['decision'] ? 'none' : '' ),
-			'note'              => (string) $entry['note'],
-			'decided_by'        => $this->person( (int) $entry['reviewer'] ),
-			'decided_at'        => self::utc( (int) $entry['decided'] ),
-			'outcome'           => (string) ( $result['status'] ?? '' ),
-			'outcome_detail'    => (string) ( $result['message'] ?? '' ),
-			'roles_after'       => isset( $result['after'] ) ? ( $result['after'] ? implode( ' ', (array) $result['after'] ) : 'none' ) : '',
-			'capabilities_lost' => isset( $result['lost'] ) ? implode( ' ', (array) $result['lost'] ) : '',
-			'change_id'         => (int) ( $result['change_id'] ?? 0 ),
-			'change_undone'     => $change ? self::utc( (int) $change['undone'] ) : '',
+			'review_id'             => (int) $review['id'],
+			'review_name'           => (string) $review['name'],
+			'review_status'         => (string) $review['status'],
+			'review_started'        => self::utc( (int) $review['started'] ),
+			'review_finished'       => self::utc( (int) $review['finished'] ),
+			'user_id'               => (int) $entry['user_id'],
+			'user_login'            => (string) $entry['login'],
+			'display_name'          => (string) $entry['name'],
+			'roles_at_review'       => implode( ' ', (array) $entry['roles'] ),
+			'last_login'            => self::utc( (int) $entry['last_login'] ),
+			'last_active'           => self::utc( (int) $entry['last_active'] ),
+			'used_capabilities'     => implode( '; ', $used ),
+			'recommendation'        => (string) $entry['type'],
+			'recommended_role'      => null === $entry['proposed'] ? '' : ( '' === $entry['proposed'] ? 'none' : (string) $entry['proposed'] ),
+			'decision'              => (string) $entry['decision'],
+			'role_chosen'           => 'reduce' === $entry['decision'] ? (string) $entry['role'] : ( 'remove' === $entry['decision'] ? 'none' : '' ),
+			'note'                  => (string) $entry['note'],
+			'decided_by'            => $this->person( (int) $entry['reviewer'] ),
+			'decided_at'            => self::utc( (int) $entry['decided'] ),
+			'outcome'               => (string) ( $result['status'] ?? '' ),
+			'outcome_detail'        => (string) ( $result['message'] ?? '' ),
+			'roles_after'           => isset( $result['after'] ) ? ( $result['after'] ? implode( ' ', (array) $result['after'] ) : 'none' ) : '',
+			'capabilities_lost'     => isset( $result['lost'] ) ? implode( ' ', (array) $result['lost'] ) : '',
+			'change_id'             => (int) ( $result['change_id'] ?? 0 ),
+			'change_undone'         => $change ? self::utc( (int) $change['undone'] ) : '',
+			'application_passwords' => isset( $entry['keys']['passwords'] ) ? (int) $entry['keys']['passwords'] : '',
+			'sessions'              => isset( $entry['keys']['sessions'] ) ? (int) $entry['keys']['sessions'] : '',
+			'last_key_use'          => ! empty( $entry['keys']['last_used'] ) ? self::utc( (int) $entry['keys']['last_used'] ) : '',
+			'last_key_ip'           => (string) ( $entry['keys']['last_ip'] ?? '' ),
+			'keys_revoked'          => $entry['revoked'] ? self::utc( (int) $entry['revoked']['time'] ) . ': ' . (int) $entry['revoked']['passwords'] . ' application passwords, ' . (int) $entry['revoked']['sessions'] . ' sessions' : '',
 		);
 	}
 
@@ -1238,6 +1244,100 @@ final class Reviews implements Service {
 	}
 
 	/**
+	 * Deletes an account's application passwords or sessions during a review, and writes it down.
+	 *
+	 * This cannot be undone: a deleted application password is gone, and a destroyed
+	 * session means signing in again. The change log gets a row that has no Undo, and the
+	 * entry keeps what was revoked, when and by whom, as evidence.
+	 *
+	 * @param int    $id      Review ID.
+	 * @param int    $user_id The account.
+	 * @param string $what    `passwords`, `sessions` or `all`.
+	 * @return array|\WP_Error The change, or why it was refused.
+	 */
+	public function revoke_keys( int $id, int $user_id, string $what ) {
+		$review = $this->get( $id );
+		if ( ! $review ) {
+			return new \WP_Error( 'role_right_sizer_review_not_found', __( 'That review does not exist.', 'role-right-sizer' ) );
+		}
+		if ( 'open' !== $review['status'] || ! empty( $review['applying'] ) ) {
+			return new \WP_Error( 'role_right_sizer_review_closed', __( 'That review is finished, so its decisions cannot change.', 'role-right-sizer' ) );
+		}
+		if ( ! in_array( $what, array( 'passwords', 'sessions', 'all' ), true ) ) {
+			return new \WP_Error( 'role_right_sizer_keys_what', __( 'Choose application passwords, sessions or both.', 'role-right-sizer' ) );
+		}
+		$user = get_userdata( $user_id );
+		if ( ! isset( $review['entries'][ $user_id ] ) || ! $user instanceof \WP_User || ! Access::can_view_user( $user_id ) ) {
+			return new \WP_Error( 'role_right_sizer_review_entry', __( 'One of the accounts is not in this review, or you may not review it.', 'role-right-sizer' ) );
+		}
+		$current = get_current_user_id();
+		if ( $current && $current === $user_id ) {
+			return new \WP_Error( 'role_right_sizer_self', __( 'You cannot change your own role here.', 'role-right-sizer' ) );
+		}
+		if ( $current && ! Access::can_manage_user( $user_id ) ) {
+			return new \WP_Error( 'role_right_sizer_forbidden', __( 'Sorry, you are not allowed to change this user\'s role.', 'role-right-sizer' ) );
+		}
+
+		$done   = Keys::revoke( $user_id, in_array( $what, array( 'passwords', 'all' ), true ), in_array( $what, array( 'sessions', 'all' ), true ) );
+		$change = $this->changes->add(
+			array(
+				'by'      => $current,
+				'kind'    => 'revoke_keys',
+				'user_id' => $user_id,
+				'login'   => (string) $user->user_login,
+				'before'  => array(),
+				'after'   => array(),
+				'lost'    => array(),
+				'final'   => true,
+				'revoked' => $done,
+				'review'  => $id,
+			)
+		);
+
+		$entry                         = $review['entries'][ $user_id ];
+		$entry['keys']                 = $this->keys_snapshot( $user_id );
+		$entry['revoked']              = array(
+			'time'      => time(),
+			'by'        => $current,
+			'passwords' => $done['passwords'],
+			'sessions'  => $done['sessions'],
+			'change_id' => (int) $change['id'],
+		);
+		$review['entries'][ $user_id ] = $entry;
+		$this->save_entries( $review, array( $user_id ) );
+
+		/**
+		 * Fires after application passwords or sessions were revoked during an access review.
+		 *
+		 * @param array $change The change log row, with `revoked` counts.
+		 * @param array $entry  The review entry.
+		 * @param int   $id     Review ID.
+		 */
+		do_action( 'role_right_sizer_keys_revoked', $change, $entry, $id );
+
+		return $change;
+	}
+
+	/**
+	 * What to keep about an account's keys in a review: counts and the last use, not the list.
+	 *
+	 * @param int $user_id User ID.
+	 * @return array
+	 */
+	private function keys_snapshot( int $user_id ): array {
+		/**
+		 * Filters whether a review records each account's application passwords and sessions when it starts.
+		 *
+		 * @param bool $record Default true.
+		 */
+		if ( ! apply_filters( 'role_right_sizer_review_keys', true ) ) {
+			return array();
+		}
+
+		return Keys::summary( $user_id );
+	}
+
+	/**
 	 * Takes a snapshot of one account.
 	 *
 	 * @param \WP_User $user The account.
@@ -1281,6 +1381,8 @@ final class Reviews implements Service {
 			'reviewer'    => 0,
 			'decided'     => 0,
 			'result'      => array(),
+			'keys'        => $this->keys_snapshot( $user->ID ),
+			'revoked'     => array(),
 			'erased'      => false,
 		);
 	}
@@ -1838,6 +1940,8 @@ final class Reviews implements Service {
 					'reviewer'    => 0,
 					'decided'     => 0,
 					'result'      => array(),
+					'keys'        => array(),
+					'revoked'     => array(),
 					'erased'      => false,
 				),
 				(array) $entry
