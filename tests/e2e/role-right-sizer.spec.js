@@ -403,6 +403,7 @@ test.describe( 'Role Right-Sizer', () => {
 
 		// Site Health: leftover capabilities are housekeeping, not a security recommendation,
 		// and the active plugin's capability is not counted.
+		wpTry( 'option', 'delete', 'role_right_sizer_alerts' );
 		const health = JSON.parse(
 			wpEval( `
 				$tests = apply_filters( 'site_status_tests', array() );
@@ -623,6 +624,7 @@ test.describe( 'Role Right-Sizer', () => {
 		endNow( 1 );
 		expect( list()[ 0 ] ).toMatchObject( { status: 'ended', days_left: 0 } );
 		expect( roles( 'pat' ) ).toBe( 'editor' );
+		wpTry( 'option', 'delete', 'role_right_sizer_alerts' );
 		const health = JSON.parse( wpEval( `
 			$tests = apply_filters( 'site_status_tests', array() );
 			echo wp_json_encode( call_user_func( $tests['direct']['role_right_sizer']['test'] ) );
@@ -776,7 +778,8 @@ test.describe( 'Role Right-Sizer', () => {
 		wp( 'role-right-sizer', 'undo', String( JSON.parse( wp( 'role-right-sizer', 'changes', '--format=json' ) )[ 0 ].id ) );
 
 		wpEval( "$log = get_option( 'role_right_sizer_reviews' ); $log['items'][0]['finished'] = time() - 100 * DAY_IN_SECONDS; update_option( 'role_right_sizer_reviews', $log, false );" );
-		const health = JSON.parse( wpEval( "echo wp_json_encode( ( new AryanX\\Axle\\RoleRightSizer\\Health\\SiteHealth( new AryanX\\Axle\\RoleRightSizer\\Settings(), AryanX\\Axle\\RoleRightSizer\\Plugin::instance()->report(), AryanX\\Axle\\RoleRightSizer\\Plugin::instance()->trials(), AryanX\\Axle\\RoleRightSizer\\Plugin::instance()->reviews() ) )->run() );" ) );
+		wpTry( 'option', 'delete', 'role_right_sizer_alerts' );
+		const health = JSON.parse( wpEval( "echo wp_json_encode( ( new AryanX\\Axle\\RoleRightSizer\\Health\\SiteHealth( new AryanX\\Axle\\RoleRightSizer\\Settings(), AryanX\\Axle\\RoleRightSizer\\Plugin::instance()->report(), AryanX\\Axle\\RoleRightSizer\\Plugin::instance()->trials(), AryanX\\Axle\\RoleRightSizer\\Plugin::instance()->reviews(), AryanX\\Axle\\RoleRightSizer\\Plugin::instance()->alerts() ) )->run() );" ) );
 		expect( health.description ).toContain( 'review' );
 		wp( 'role-right-sizer', 'settings', '--review-interval=365' );
 		expect( JSON.parse( wp( 'role-right-sizer', 'settings', '--format=json' ) ).find( ( row ) => row.setting === 'review_interval' ).value ).toBe( '365' );
