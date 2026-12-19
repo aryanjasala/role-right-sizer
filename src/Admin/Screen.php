@@ -10,6 +10,7 @@ namespace AryanX\Axle\RoleRightSizer\Admin;
 use AryanX\Axle\RoleRightSizer\Access;
 use AryanX\Axle\RoleRightSizer\Applier;
 use AryanX\Axle\RoleRightSizer\CapabilityOwners;
+use AryanX\Axle\RoleRightSizer\Alerts;
 use AryanX\Axle\RoleRightSizer\Changes;
 use AryanX\Axle\RoleRightSizer\Recommender;
 use AryanX\Axle\RoleRightSizer\Report;
@@ -95,6 +96,13 @@ final class Screen implements Service {
 	private CheckScreen $check;
 
 	/**
+	 * Access that grew outside the plugin.
+	 *
+	 * @var Alerts
+	 */
+	private Alerts $alerts;
+
+	/**
 	 * Sets up the screen.
 	 *
 	 * @param Settings    $settings    Settings and limits.
@@ -106,9 +114,11 @@ final class Screen implements Service {
 	 * @param Trials      $trials      Trials of a smaller role.
 	 * @param Reviews     $reviews     Access reviews.
 	 * @param CheckScreen $check       The "Why can't they?" view.
+	 * @param Alerts      $alerts      Access that grew outside the plugin.
 	 */
-	public function __construct( Settings $settings, Store $store, Recommender $recommender, Report $report, Changes $changes, Applier $applier, Trials $trials, Reviews $reviews, CheckScreen $check ) {
+	public function __construct( Settings $settings, Store $store, Recommender $recommender, Report $report, Changes $changes, Applier $applier, Trials $trials, Reviews $reviews, CheckScreen $check, Alerts $alerts ) {
 		$this->check       = $check;
+		$this->alerts      = $alerts;
 		$this->trials      = $trials;
 		$this->reviews     = $reviews;
 		$this->settings    = $settings;
@@ -1179,9 +1189,56 @@ final class Screen implements Service {
 	}
 
 	/**
+	 * Prints the access that grew outside the plugin and has not been dealt with.
+	 */
+	private function render_alerts(): void {
+		$open = $this->alerts->open();
+		if ( ! $open ) {
+			return;
+		}
+		?>
+		<section class="axle-card rrs-alerts">
+			<h2 class="axle-card__title"><?php esc_html_e( 'Access that grew outside Role Right-Sizer', 'role-right-sizer' ); ?> <span class="count">(<?php echo esc_html( number_format_i18n( count( $open ) ) ); ?>)</span></h2>
+			<p class="axle-muted"><?php esc_html_e( 'Someone became an administrator, an account was given a capability, or a role gained one, and Role Right-Sizer did not do it. Put a new administrator back or dismiss the alert once you have looked.', 'role-right-sizer' ); ?></p>
+			<ul class="rrs-alert-list">
+				<?php foreach ( $open as $event ) : ?>
+					<li>
+						<strong><?php echo esc_html( Alerts::describe( $event ) ); ?></strong>
+						<span class="axle-muted">
+							<?php
+							/* translators: 1: who did it, 2: when. */
+							echo esc_html( sprintf( __( 'by %1$s, %2$s', 'role-right-sizer' ), Alerts::source_label( $event ), human_time_diff( (int) $event['time'] ) . ' ' . __( 'ago', 'role-right-sizer' ) ) );
+							?>
+						</span>
+						<div class="axle-actions">
+							<?php
+							if ( 'admin_gained' === $event['type'] ) {
+								self::print_action(
+									'alert_put_back',
+									__( 'Put back', 'role-right-sizer' ),
+									array( 'alert' => $event['id'] ),
+									array(
+										'confirm'       => __( 'This takes the administrator role away from the account and gives back the role it had. The change goes in the log, where Undo reverses it.', 'role-right-sizer' ),
+										'confirm_label' => __( 'Put back', 'role-right-sizer' ),
+									)
+								);
+							}
+							self::print_action( 'alert_dismiss', __( 'Dismiss', 'role-right-sizer' ), array( 'alert' => $event['id'] ), array( 'style' => 'link' ) );
+							?>
+						</div>
+					</li>
+				<?php endforeach; ?>
+			</ul>
+		</section>
+		<?php
+	}
+
+	/**
 	 * Prints the change log.
 	 */
 	private function render_changes(): void {
+		$this->render_alerts();
+
 		// Changes to accounts this person may not edit would show which capabilities those accounts lost.
 		$all = array_values(
 			array_filter(
@@ -1555,6 +1612,8 @@ final class Screen implements Service {
 			'role_right_sizer_review_decision'   => __( 'Choose Keep, Reduce or Remove access.', 'role-right-sizer' ),
 			'role_right_sizer_review_role'       => __( 'Choose the role to reduce to.', 'role-right-sizer' ),
 			'role_right_sizer_review_undecided'  => __( 'Some accounts have no decision yet. Choose Keep, Reduce or Remove for each one first.', 'role-right-sizer' ),
+			'role_right_sizer_alert_gone'        => __( 'That alert is already dealt with.', 'role-right-sizer' ),
+			'role_right_sizer_alert_type'        => __( 'Only a new administrator can be put back from here.', 'role-right-sizer' ),
 			'role_right_sizer_more_access'       => __( 'That role would give more access than the person has now.', 'role-right-sizer' ),
 			'role_right_sizer_role_unknown'      => __( 'That role does not exist.', 'role-right-sizer' ),
 		);
@@ -1619,6 +1678,12 @@ final class Screen implements Service {
 					$message .= ' ' . sprintf( _n( '%s account could not be changed. The reason is in the review.', '%s accounts could not be changed. The reasons are in the review.', $failed, 'role-right-sizer' ), number_format_i18n( $failed ) );
 				}
 				break;
+			case 'alert_dismissed':
+				$message = __( 'Dismissed. The alert stays in the list below for 90 days.', 'role-right-sizer' );
+				break;
+			case 'alert_put_back':
+				$message = __( 'The new administrator role is taken away. The change is in the log, where Undo gives it back.', 'role-right-sizer' );
+				break;
 			case 'review_discarded':
 				$message = __( 'Review discarded. No account changed.', 'role-right-sizer' );
 				break;
@@ -1635,7 +1700,7 @@ final class Screen implements Service {
 			<div class="notice notice-success is-dismissible rrs-notice">
 				<p>
 					<span class="rrs-notice-text"><?php echo esc_html( $message ); ?></span>
-					<?php if ( in_array( $done, array( 'applied', 'trial_started', 'review_finished', 'fixed' ), true ) && $batch ) : ?>
+					<?php if ( in_array( $done, array( 'applied', 'trial_started', 'review_finished', 'fixed', 'alert_put_back' ), true ) && $batch ) : ?>
 						<?php self::print_action( 'undo_batch', $count > 1 ? __( 'Undo all', 'role-right-sizer' ) : __( 'Undo', 'role-right-sizer' ), array( 'batch' => $batch ), array( 'style' => 'link' ) ); ?>
 					<?php endif; ?>
 				</p>
@@ -1744,6 +1809,22 @@ final class Screen implements Service {
 					'trial_extend'  => 'trial_extended',
 				);
 				$args   = is_wp_error( $result ) ? array( 'rrs_errors' => self::codes( array( $result ) ) ) : array( 'rrs_done' => $done[ $task ] );
+				break;
+
+			case 'alert_dismiss':
+				$id   = isset( $_POST['alert'] ) ? absint( $_POST['alert'] ) : 0;
+				$tab  = 'changes';
+				$args = $this->alerts->dismiss( $id ) ? array( 'rrs_done' => 'alert_dismissed' ) : array( 'rrs_errors' => 'alert_gone' );
+				break;
+
+			case 'alert_put_back':
+				$result = $this->alerts->put_back( isset( $_POST['alert'] ) ? absint( $_POST['alert'] ) : 0 );
+				$tab    = 'changes';
+				$args   = is_wp_error( $result ) ? array( 'rrs_errors' => self::codes( array( $result ) ) ) : array(
+					'rrs_done'  => 'alert_put_back',
+					'rrs_count' => 1,
+					'rrs_batch' => (int) $result['batch'],
+				);
 				break;
 
 			case 'dismiss_steps':
