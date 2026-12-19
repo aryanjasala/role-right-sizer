@@ -471,7 +471,7 @@ final class Applier {
 			}
 
 			$before = array_values( array_map( 'strval', (array) $change['before'] ) );
-			if ( $current && array_diff( $before, Prober::editable_roles() ) ) {
+			if ( $current && ! self::may_give_back( $before ) ) {
 				return new \WP_Error( 'role_right_sizer_fix_role', __( 'You are not allowed to give back one of the roles this change took away.', 'role-right-sizer' ) );
 			}
 
@@ -527,6 +527,28 @@ final class Applier {
 			'undone' => $undone,
 			'errors' => $errors,
 		);
+	}
+
+	/**
+	 * Whether the current user may hand out every one of these roles again.
+	 *
+	 * A person who holds every capability of a role may give it. So may someone who can manage
+	 * options, for the roles WordPress lets them assign: a site can switch a capability off for
+	 * everyone (file editing, for one), and an administrator still gives back the administrator role.
+	 *
+	 * @param string[] $roles Role names.
+	 * @return bool
+	 */
+	private static function may_give_back( array $roles ): bool {
+		$allowed = Prober::editable_roles();
+		if ( current_user_can( 'manage_options' ) ) {
+			if ( ! function_exists( 'get_editable_roles' ) ) {
+				require_once ABSPATH . 'wp-admin/includes/user.php';
+			}
+			$allowed = array_merge( $allowed, array_map( 'strval', array_keys( get_editable_roles() ) ) );
+		}
+
+		return ! array_diff( $roles, $allowed );
 	}
 
 	/**
