@@ -995,6 +995,18 @@ test.describe( 'Role Right-Sizer', () => {
 		}
 	} );
 
+	test( 'impact: WP-CLI lists who would lose a capability, when they last used it, and changes nothing', async ( { browser } ) => {
+		await patWorksLikeAnEditor( browser );
+
+		const rows = JSON.parse( wp( 'role-right-sizer', 'impact', 'administrator', 'edit_posts', '--format=json' ) );
+		const pat = rows.find( ( row ) => row.user === 'pat' );
+		expect( pat.last_used ).not.toBe( 'never' );
+		expect( pat.outcome ).toBe( 'loses it' );
+		expect( wp( 'role-right-sizer', 'impact', 'administrator', 'edit_posts' ) ).toContain( 'lose it' );
+		expect( roles( 'pat' ) ).toBe( 'administrator' );
+		expect( wpEval( "echo get_role( 'administrator' )->has_cap( 'edit_posts' ) ? 'yes' : 'no';" ) ).toBe( 'yes' );
+	} );
+
 	test( 'a first visit gets a Get started card, a Help tab and a link in the plugin row', async ( { page } ) => {
 		trackingStarted( 3 );
 		await page.goto( SCREEN );
