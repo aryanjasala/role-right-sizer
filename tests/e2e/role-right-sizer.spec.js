@@ -2,7 +2,7 @@ const { test, expect, wp, wpEval, logInAs, openEditor } = require( './utils' );
 const { bridge, unbridge } = require( './seed' );
 
 const SCREEN = '/wp-admin/users.php?page=role-right-sizer';
-const OPTIONS = [ 'role_right_sizer_settings', 'role_right_sizer_report', 'role_right_sizer_changes', 'role_right_sizer_capability_history', 'role_right_sizer_trials', 'role_right_sizer_reviews' ];
+const OPTIONS = [ 'role_right_sizer_settings', 'role_right_sizer_report', 'role_right_sizer_changes', 'role_right_sizer_capability_history', 'role_right_sizer_trials', 'role_right_sizer_reviews', 'role_right_sizer_alerts' ];
 // Capabilities the tests put on core roles, taken off again in reset().
 const TEST_CAPS = [ [ 'administrator', 'rrs_e2e_approve' ] ];
 const LOGINS = [ 'pat', 'sam', 'olive', 'gus', 'casey', 'jo' ];
@@ -993,6 +993,20 @@ test.describe( 'Role Right-Sizer', () => {
 		} finally {
 			unbridge();
 		}
+	} );
+
+	test( 'alerts: an administrator made outside the plugin is listed with who did it, and can be put back', async () => {
+		createUser( 'jo', 'editor' );
+		wp( 'user', 'set-role', 'jo', 'administrator' );
+
+		const alerts = JSON.parse( wp( 'role-right-sizer', 'alerts', 'list', '--format=json' ) );
+		const alert = alerts.find( ( row ) => row.what.includes( 'jo became administrator' ) );
+		expect( alert ).toBeTruthy();
+		expect( alert.by ).toBe( 'WP-CLI' );
+
+		wp( 'role-right-sizer', 'alerts', 'put-back', alert.id, '--yes' );
+		expect( roles( 'jo' ) ).toBe( 'editor' );
+		expect( JSON.parse( wp( 'role-right-sizer', 'alerts', 'list', '--format=json' ) ).find( ( row ) => row.id === alert.id ) ).toBeUndefined();
 	} );
 
 	test( 'a first visit gets a Get started card, a Help tab and a link in the plugin row', async ( { page } ) => {
