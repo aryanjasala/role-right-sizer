@@ -103,11 +103,11 @@ final class Impact {
 			$ids = get_users(
 				array(
 					'role__in' => array( $role ),
-					'fields'  => 'ID',
-					'number'  => 200,
-					'paged'   => $page,
-					'orderby' => 'ID',
-					'order'   => 'ASC',
+					'fields'   => 'ID',
+					'number'   => 200,
+					'paged'    => $page,
+					'orderby'  => 'ID',
+					'order'    => 'ASC',
 				)
 			);
 			foreach ( (array) $ids as $id ) {
@@ -144,7 +144,8 @@ final class Impact {
 				);
 			}
 			++$page;
-		} while ( ! $stop && 200 === count( (array) $ids ) );
+			$found = count( (array) $ids );
+		} while ( ! $stop && 200 === $found );
 
 		usort(
 			$people,
