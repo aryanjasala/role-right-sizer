@@ -11,6 +11,7 @@ use AryanX\Axle\RoleRightSizer\Access;
 use AryanX\Axle\RoleRightSizer\Applier;
 use AryanX\Axle\RoleRightSizer\CapabilityOwners;
 use AryanX\Axle\RoleRightSizer\Changes;
+use AryanX\Axle\RoleRightSizer\Impact;
 use AryanX\Axle\RoleRightSizer\Recommender;
 use AryanX\Axle\RoleRightSizer\Report;
 use AryanX\Axle\RoleRightSizer\Reviews;
@@ -95,6 +96,13 @@ final class Screen implements Service {
 	private CheckScreen $check;
 
 	/**
+	 * Who would lose a capability a role gives up.
+	 *
+	 * @var Impact
+	 */
+	private Impact $impact;
+
+	/**
 	 * Sets up the screen.
 	 *
 	 * @param Settings    $settings    Settings and limits.
@@ -106,9 +114,11 @@ final class Screen implements Service {
 	 * @param Trials      $trials      Trials of a smaller role.
 	 * @param Reviews     $reviews     Access reviews.
 	 * @param CheckScreen $check       The "Why can't they?" view.
+	 * @param Impact      $impact      Who would lose a capability a role gives up.
 	 */
-	public function __construct( Settings $settings, Store $store, Recommender $recommender, Report $report, Changes $changes, Applier $applier, Trials $trials, Reviews $reviews, CheckScreen $check ) {
+	public function __construct( Settings $settings, Store $store, Recommender $recommender, Report $report, Changes $changes, Applier $applier, Trials $trials, Reviews $reviews, CheckScreen $check, Impact $impact ) {
 		$this->check       = $check;
+		$this->impact      = $impact;
 		$this->trials      = $trials;
 		$this->reviews     = $reviews;
 		$this->settings    = $settings;
@@ -1075,6 +1085,7 @@ final class Screen implements Service {
 				'after'   => '',
 				'lost'    => isset( $parts[1] ) ? array( $parts[1] ) : array(),
 				'owner'   => isset( $known[ $pair ] ) ? self::owner_label( CapabilityOwners::normalize( $known[ $pair ]['owner'] ?? null ) ) : '',
+				'impact'  => '' === $problem && isset( $parts[1] ) ? $this->impact->for_role_cap( $parts[0], $parts[1] ) : null,
 				'problem' => $problem,
 			);
 			$trialled = false;
@@ -1128,6 +1139,11 @@ final class Screen implements Service {
 											<code><?php echo esc_html( (string) $cap ); ?></code>
 										<?php endforeach; ?>
 									</div>
+									<?php
+									if ( is_array( $item['impact'] ?? null ) ) {
+										$this->render_impact( $item['impact'] );
+									}
+									?>
 								<?php else : ?>
 									<p class="rrs-problem"><?php echo esc_html( $item['problem'] ); ?></p>
 								<?php endif; ?>
@@ -1175,6 +1191,56 @@ final class Screen implements Service {
 				</form>
 			<?php endif; ?>
 		</section>
+		<?php
+	}
+
+	/**
+	 * Prints who would lose a capability if a role gave it up, as a closed disclosure.
+	 *
+	 * @param array $impact From Impact::for_role_cap().
+	 */
+	private function render_impact( array $impact ): void {
+		$lose = (int) $impact['would_lose'];
+		?>
+		<details class="rrs-impact">
+			<summary>
+				<?php
+				/* translators: 1: number of people who lose the capability, 2: number of people with the role, 3: number of people who used it recently, 4: days. */
+				echo esc_html( sprintf( __( '%1$s of %2$s people with this role lose it. %3$s used it in the last %4$s days.', 'role-right-sizer' ), number_format_i18n( $lose ), number_format_i18n( (int) $impact['total'] ), number_format_i18n( (int) $impact['used_recent'] ), number_format_i18n( (int) $impact['window'] ) ) );
+				?>
+			</summary>
+			<?php if ( $impact['people'] ) : ?>
+				<div class="axle-scroll" tabindex="0" role="region" aria-label="<?php esc_attr_e( 'People who would notice', 'role-right-sizer' ); ?>">
+					<table class="widefat striped rrs-table">
+						<thead>
+							<tr>
+								<th scope="col" class="column-primary"><?php esc_html_e( 'Person', 'role-right-sizer' ); ?></th>
+								<th scope="col"><?php esc_html_e( 'Last used', 'role-right-sizer' ); ?></th>
+								<th scope="col"><?php esc_html_e( 'Outcome', 'role-right-sizer' ); ?></th>
+							</tr>
+						</thead>
+						<tbody>
+							<?php foreach ( $impact['people'] as $person ) : ?>
+								<tr>
+									<td class="column-primary"><?php echo esc_html( $person['name'] . ' (' . $person['login'] . ')' ); ?></td>
+									<td>
+										<?php self::print_time( (int) $person['last_used'], __( 'Never', 'role-right-sizer' ) ); ?>
+										<?php if ( $person['lent_last'] ) : ?>
+											<span class="axle-muted"><?php esc_html_e( 'Also used while lent access', 'role-right-sizer' ); ?></span>
+										<?php endif; ?>
+									</td>
+									<td><?php echo esc_html( $person['keeps'] ? __( 'Keeps it another way', 'role-right-sizer' ) : __( 'Loses it', 'role-right-sizer' ) ); ?></td>
+								</tr>
+							<?php endforeach; ?>
+						</tbody>
+					</table>
+				</div>
+				<?php if ( $impact['truncated'] ) : ?>
+					<p class="axle-muted"><?php esc_html_e( 'The list stops at the limit. More people have this role.', 'role-right-sizer' ); ?></p>
+				<?php endif; ?>
+			<?php endif; ?>
+			<p class="axle-muted"><?php esc_html_e( 'Only people you may see are listed.', 'role-right-sizer' ); ?></p>
+		</details>
 		<?php
 	}
 
