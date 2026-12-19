@@ -202,6 +202,11 @@ abstract class PluginTestCase extends TestCase {
 		Functions\when( 'get_post_types' )->justReturn( array() );
 		Functions\when( 'get_taxonomies' )->justReturn( array() );
 		Functions\when( 'get_site_option' )->justReturn( array() );
+		Functions\when( 'get_editable_roles' )->alias(
+			function () {
+				return $this->roles;
+			}
+		);
 		Functions\when( 'wp_clear_scheduled_hook' )->justReturn( 0 );
 		Functions\when( 'wp_next_scheduled' )->justReturn( false );
 		Functions\when( 'wp_schedule_single_event' )->justReturn( true );
