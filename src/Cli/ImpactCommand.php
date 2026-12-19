@@ -76,7 +76,12 @@ final class ImpactCommand {
 				'outcome'   => $person['keeps'] ? 'keeps it another way' : 'loses it',
 			);
 		}
-		\WP_CLI\Utils\format_items( (string) ( $assoc_args['format'] ?? 'table' ), $rows, array( 'user', 'last_used', 'uses', 'lent_last', 'outcome' ) );
+		$format = (string) ( $assoc_args['format'] ?? 'table' );
+		\WP_CLI\Utils\format_items( $format, $rows, array( 'user', 'last_used', 'uses', 'lent_last', 'outcome' ) );
+
+		if ( 'table' !== $format ) {
+			return;
+		}
 
 		\WP_CLI::log(
 			sprintf(
