@@ -96,6 +96,8 @@ Recommendations stay hidden until tracking has run for the learning period (30 d
   - A capability only counts once it has been on the role since the start of the window, or since tracking began if that is later, and for at least a whole learning period. One a plugin added last week never had the chance to be used. The capability history below records when each role gained each capability. A capability put back with Undo counts from that moment too, so a suggestion you undid does not come back for a whole window.
   - Each one says who it belongs to, when that can be told: the plugin that added it (read from the call stack when the role changed), a registered post type or taxonomy that checks it, or an active plugin whose folder name is in the capability name (`manage_woocommerce`). Filter it with `role_right_sizer_capability_owner`. The screen groups them by role and owner, and `apply --all` leaves the ones of an active owner alone unless you add `--include-plugin-caps`.
 
+**Impact preview.** The confirmation step for a capability on a role opens a list of the people who have the role, when each last used the capability, and who would really lose it: people who hold it through another role or on their own account keep it. Use while Axle Elevate lent access is shown apart and never counts as use of the role. Only accounts you may edit are listed or counted, so the list never reveals who else exists. It stops at 500 people (`role_right_sizer_impact_limit`). `wp role-right-sizer impact <role> <capability>` prints the same list. It changes nothing.
+
 Site Health only makes it a security recommendation when accounts have more access than they use. Leftover capabilities on roles are mentioned as housekeeping: a capability no code checks grants nothing. Capabilities of an active owner are not counted.
 
 The screen also says how many accounts it did not check and why: accounts that have not logged in yet but are younger than the learning period are not flagged yet, and accounts with nothing beyond `read` have nothing to make smaller (`role_right_sizer_skipped_lines`).
@@ -110,6 +112,8 @@ The report is built 100 users at a time. A build runs up to 20 batches in the re
 | --- | --- | --- |
 | `role_right_sizer_capability` | filter | `( string $capability )`. Who may open the screen, the CSV and the abilities. Default `promote_users`. Details about one account also need `edit_user` for that account, and changing it needs `promote_user` |
 | `role_right_sizer_can_view_user` | filter | `( bool $allowed, int $user_id )`. Whether the current user may see capabilities, usage, changes and trials of an account. Default whether they may edit it. WP-CLI always may |
+| `role_right_sizer_impact_limit` | filter | `( int $limit )`. Most people an impact preview lists for one role. Default 500 |
+| `role_right_sizer_impact` | filter | `( array $result, string $role, string $cap )`. The impact preview before it is shown or returned |
 | `role_right_sizer_hook_capability_map` | filter | `( array $map )`. Hook name => capability, list of capabilities, or a callable that gets the hook's arguments and returns capabilities. Read on `init` |
 | `role_right_sizer_screen_capability` | filter | `( string $cap, WP_Screen\|null $screen )`. The capability an admin screen visit counts as. `''` records nothing |
 | `role_right_sizer_ignored_capabilities` | filter | `( string[] $caps )`. Never counted as used, lost or unused. Default `exist` and `level_0` to `level_10` |
@@ -275,6 +279,7 @@ wp role-right-sizer review keep-rest <review-id>
 wp role-right-sizer review finish <review-id> [--yes]
 wp role-right-sizer review discard <review-id> [--yes]
 wp role-right-sizer review export <review-id> [--format=csv|html] [--file=<path>]
+wp role-right-sizer impact <role> <capability> [--format=table|csv|json|yaml]
 wp role-right-sizer access check <user> (--screen=<screen> | --route=<route> [--method=<method>]) [--format=text|json]
 wp role-right-sizer access fix <user> (--cap=<capability> | --role=<role>) [--dry-run] [--yes]
 ```

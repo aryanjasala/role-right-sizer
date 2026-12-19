@@ -12,6 +12,7 @@ use AryanX\Axle\RoleRightSizer\Admin\NetworkScreen;
 use AryanX\Axle\RoleRightSizer\Admin\Screen;
 use AryanX\Axle\RoleRightSizer\Cli\AccessCommand;
 use AryanX\Axle\RoleRightSizer\Cli\Command;
+use AryanX\Axle\RoleRightSizer\Cli\ImpactCommand;
 use AryanX\Axle\RoleRightSizer\Cli\ReviewCommand;
 use AryanX\Axle\RoleRightSizer\Cli\TrialCommand;
 use AryanX\Axle\RoleRightSizer\Health\SiteHealth;
@@ -44,6 +45,13 @@ final class Plugin {
 	 * @var Settings
 	 */
 	private Settings $settings;
+
+	/**
+	 * Who would lose a capability a role gives up.
+	 *
+	 * @var Impact
+	 */
+	private Impact $impact;
 
 	/**
 	 * Recorded usage.
@@ -156,6 +164,7 @@ final class Plugin {
 		$this->history     = new CapabilityHistory( $this->settings );
 		$this->recommender = new Recommender( $this->settings, $this->store );
 		$this->report      = new Report( $this->settings, $this->recommender, $this->store, $this->history );
+		$this->impact      = new Impact( $this->settings, $this->store, $this->history );
 		$this->changes     = new Changes();
 		$this->applier     = new Applier( $this->settings, $this->recommender, $this->report, $this->changes );
 		$this->trials      = new Trials( $this->settings, $this->applier, $this->recommender, $this->report );
@@ -196,6 +205,15 @@ final class Plugin {
 	 */
 	public function history(): CapabilityHistory {
 		return $this->history;
+	}
+
+	/**
+	 * Who would lose a capability a role gives up.
+	 *
+	 * @return Impact
+	 */
+	public function impact(): Impact {
+		return $this->impact;
 	}
 
 	/**
@@ -270,7 +288,7 @@ final class Plugin {
 			new Watcher( $this->trials ),
 			new Responder(),
 			$check,
-			new Screen( $this->settings, $this->store, $this->recommender, $this->report, $this->changes, $this->applier, $this->trials, $this->reviews, $check ),
+			new Screen( $this->settings, $this->store, $this->recommender, $this->report, $this->changes, $this->applier, $this->trials, $this->reviews, $check, $this->impact ),
 			new NetworkScreen( $this->store ),
 			new SiteHealth( $this->settings, $this->report, $this->trials, $this->reviews ),
 			new Privacy( $this->store, $this->changes, $this->trials, $this->reviews ),
@@ -285,6 +303,7 @@ final class Plugin {
 			\WP_CLI::add_command( 'role-right-sizer', new Command( $this->settings, $this->store, $this->recommender, $this->report, $this->changes, $this->applier ) );
 			\WP_CLI::add_command( 'role-right-sizer trial', new TrialCommand( $this->trials ) );
 			\WP_CLI::add_command( 'role-right-sizer review', new ReviewCommand( $this->reviews ) );
+			\WP_CLI::add_command( 'role-right-sizer impact', new ImpactCommand( $this->impact ) );
 			\WP_CLI::add_command( 'role-right-sizer access', new AccessCommand( new Prober(), $this->applier ) );
 		}
 	}
