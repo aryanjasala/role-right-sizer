@@ -16,6 +16,7 @@ use AryanX\Axle\RoleRightSizer\Report;
 use AryanX\Axle\RoleRightSizer\Reviews;
 use AryanX\Axle\RoleRightSizer\Settings;
 use AryanX\Axle\RoleRightSizer\Trials;
+use AryanX\Axle\RoleRightSizer\Alerts;
 use AryanX\Axle\RoleRightSizer\Applier;
 use AryanX\Axle\RoleRightSizer\Changes;
 use AryanX\Axle\RoleRightSizer\Usage\Store;
@@ -38,7 +39,7 @@ final class ScreenTest extends PluginTestCase {
 
 		$trials = new Trials( $settings, $applier, $recommender, $report );
 
-		return new SiteHealth( $settings, $report, $trials, new Reviews( $settings, $applier, $report, $store, new Changes(), $trials ) );
+		return new SiteHealth( $settings, $report, $trials, new Reviews( $settings, $applier, $report, $store, new Changes(), $trials ), new Alerts( $applier ) );
 	}
 
 	public function test_the_capability_takes_a_filter_and_falls_back(): void {

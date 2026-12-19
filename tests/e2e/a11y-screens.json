@@ -411,7 +411,12 @@
             "apply",
             "pat"
           ]
-        }
+        },
+        [
+          "option",
+          "delete",
+          "role_right_sizer_alerts"
+        ]
       ],
       "url": "/wp-admin/users.php?page=role-right-sizer&tab=changes",
       "steps": [
@@ -997,6 +1002,56 @@
         }
       ],
       "cleanup": [
+        {
+          "js": "seed.js",
+          "call": "clean"
+        }
+      ]
+    },
+    {
+      "name": "Users > Right-Sizer change log with an access alert",
+      "setup": [
+        {
+          "js": "seed.js",
+          "call": "seed"
+        },
+        [
+          "user",
+          "create",
+          "alertjo",
+          "alertjo@example.com",
+          "--role=editor",
+          "--user_pass=password"
+        ],
+        [
+          "user",
+          "set-role",
+          "alertjo",
+          "administrator"
+        ]
+      ],
+      "url": "/wp-admin/users.php?page=role-right-sizer&tab=changes",
+      "steps": [
+        {
+          "click": "summary >> text=Put back"
+        },
+        {
+          "waitFor": ".rrs-alerts .axle-confirm"
+        }
+      ],
+      "cleanup": [
+        [
+          "user",
+          "delete",
+          "alertjo",
+          "--yes",
+          "--reassign=1"
+        ],
+        [
+          "option",
+          "delete",
+          "role_right_sizer_alerts"
+        ],
         {
           "js": "seed.js",
           "call": "clean"
