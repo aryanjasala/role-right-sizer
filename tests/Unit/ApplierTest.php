@@ -106,6 +106,20 @@ final class ApplierTest extends PluginTestCase {
 		$this->assertSame( 0, $this->changes->get( $change['id'] )['undone'] );
 	}
 
+	public function test_a_site_administrator_can_give_back_administrator_even_when_a_capability_is_switched_off(): void {
+		$applier = $this->applier();
+		$change  = $applier->apply_user( 5 );
+
+		// File editing is off for everyone on this site, so no account holds edit_files.
+		$caps = array_diff( array_keys( $this->roles['administrator']->capabilities ), array( 'edit_files' ) );
+		$this->add_role( 'site_admin', $caps );
+		$this->add_user( 9, array( 'site_admin' ) );
+		$this->current_user = 9;
+
+		$this->assertIsArray( $applier->undo( $change['id'] ) );
+		$this->assertSame( array( 'administrator' ), $this->users[5]->roles );
+	}
+
 	public function test_undo_from_wp_cli_gives_back_any_role(): void {
 		$applier = $this->applier();
 		$change  = $applier->apply_user( 5 );
