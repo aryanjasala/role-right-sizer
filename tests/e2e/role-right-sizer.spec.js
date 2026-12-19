@@ -995,6 +995,21 @@ test.describe( 'Role Right-Sizer', () => {
 		}
 	} );
 
+	test( 'a review lists application passwords, and revoking one is recorded and cannot be undone', async () => {
+		createUser( 'sam', 'author' );
+		wp( 'user', 'application-password', 'create', 'sam', 'Old laptop', '--porcelain' );
+
+		wp( 'role-right-sizer', 'review', 'start' );
+		const id = JSON.parse( wp( 'role-right-sizer', 'review', 'list', '--format=json' ) )[ 0 ].id;
+		expect( wp( 'role-right-sizer', 'review', 'keys', String( id ), 'sam' ) ).toContain( 'Old laptop' );
+
+		wp( 'role-right-sizer', 'review', 'revoke-keys', String( id ), 'sam', '--what=passwords', '--yes' );
+		expect( wp( 'user', 'application-password', 'list', 'sam', '--format=count' ) ).toBe( '0' );
+		const [ change ] = JSON.parse( wp( 'role-right-sizer', 'changes', '--format=json' ) );
+		expect( () => wp( 'role-right-sizer', 'undo', String( change.id ) ) ).toThrow();
+		expect( wp( 'role-right-sizer', 'review', 'export', String( id ), '--format=csv' ) ).toContain( '1 application passwords' );
+	} );
+
 	test( 'a first visit gets a Get started card, a Help tab and a link in the plugin row', async ( { page } ) => {
 		trackingStarted( 3 );
 		await page.goto( SCREEN );
