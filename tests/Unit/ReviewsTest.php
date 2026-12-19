@@ -289,6 +289,30 @@ final class ReviewsTest extends PluginTestCase {
 		$this->assertSame( 'role_right_sizer_review_closed', $reviews->decide( $review['id'], 5, 'keep' )->get_error_code() );
 	}
 
+	public function test_finishing_in_parts_resumes_and_applies_nothing_twice(): void {
+		$reviews = $this->reviews();
+		$review  = $reviews->start();
+		$reviews->decide( $review['id'], 1, 'keep' );
+		$reviews->decide( $review['id'], 5, 'reduce', 'editor' );
+		$reviews->decide( $review['id'], 6, 'remove' );
+
+		$part = $reviews->finish( $review['id'], 1 );
+
+		$this->assertSame( 'open', $part['status'] );
+		$this->assertTrue( $part['applying'] );
+		$this->assertSame( 2, \AryanX\Axle\RoleRightSizer\Reviews::pending_count( $reviews->get( $review['id'] ) ) );
+		$this->assertSame( 'role_right_sizer_review_closed', $reviews->decide( $review['id'], 5, 'keep' )->get_error_code() );
+		$this->assertSame( 'role_right_sizer_review_applying', $reviews->discard( $review['id'] )->get_error_code() );
+
+		$reviews->finish( $review['id'], 1 );
+		$done = $reviews->finish( $review['id'] );
+
+		$this->assertSame( 'finished', $done['status'] );
+		$this->assertCount( 2, $this->changes->all() );
+		$this->assertSame( array( 'editor' ), $this->users[5]->roles );
+		$this->assertSame( array(), $this->users[6]->roles );
+	}
+
 	public function test_a_decision_that_cannot_be_applied_is_recorded_with_the_reason_and_does_not_stop_the_rest(): void {
 		$reviews = $this->reviews();
 		$review  = $reviews->start();

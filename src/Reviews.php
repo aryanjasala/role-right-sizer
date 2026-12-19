@@ -21,6 +21,7 @@ defined( 'ABSPATH' ) || exit;
  * - `due`: when it should be done (0 for no date), `reviewers`: user IDs who are asked to work on it, `reminded`: 0, 1 (due soon) or 2 (overdue)
  * - `entries`: `user_id => entry`, a snapshot of each account when the review started. Kept apart from the list of reviews, in chunks of accounts of their own (see `entries_key()`), so one decision rewrites one chunk and not every review
  * - `finished`, `finished_by`, `batch`: when it was finished, by whom, and the change log batch its changes share
+ * - `applying`: finishing has started and not ended. Entries with a `result` are done; Finish carries on with the others
  *
  * An entry is an array:
  *
@@ -549,10 +550,15 @@ final class Reviews implements Service {
 	 * since, the last administrator, your own account) is recorded with the
 	 * reason and does not stop the others.
 	 *
-	 * @param int $id Review ID.
-	 * @return array|\WP_Error The finished review, or why it was refused.
+	 * A big review is applied in chunks of accounts and every chunk is saved. When the time
+	 * budget or `$max` runs out, the review stays open with `applying` set, and calling this
+	 * again carries on with the accounts that have no result yet. Nothing is applied twice.
+	 *
+	 * @param int $id  Review ID.
+	 * @param int $max Most accounts to do in this call, 0 for as many as the time budget allows.
+	 * @return array|\WP_Error The review (`status` is `finished` when done, `open` with `applying` when more is left), or why it was refused.
 	 */
-	public function finish( int $id ) {
+	public function finish( int $id, int $max = 0 ) {
 		$review = $this->get( $id );
 		if ( ! $review ) {
 			return new \WP_Error( 'role_right_sizer_review_not_found', __( 'That review does not exist.', 'role-right-sizer' ) );
@@ -566,24 +572,84 @@ final class Reviews implements Service {
 			return new \WP_Error( 'role_right_sizer_review_undecided', __( 'Some accounts have no decision yet. Choose Keep, Reduce or Remove for each one first.', 'role-right-sizer' ) );
 		}
 
-		$batch = 0;
-		foreach ( $review['entries'] as $user_id => $entry ) {
+		/**
+		 * Filters how many accounts finishing applies before it saves its progress.
+		 *
+		 * @param int $size Default 50.
+		 */
+		$size = Settings::clamp( apply_filters( 'role_right_sizer_review_finish_batch', 50 ), 50, 1, 500 );
+
+		/**
+		 * Filters how many seconds one call of finishing may spend applying accounts. When it runs out the review stays open, and Finish carries on where it stopped.
+		 *
+		 * @param int $seconds Default 20.
+		 */
+		$seconds = Settings::clamp( apply_filters( 'role_right_sizer_review_finish_seconds', 20 ), 20, 1, 600 );
+		$started = microtime( true );
+
+		$review['applying'] = true;
+		$done               = $this->applied_by_review( $id );
+		$batch              = (int) $review['batch'];
+		$chunk              = array();
+		$handled            = 0;
+		$stopped            = false;
+		$pending            = array_keys(
+			array_filter(
+				$review['entries'],
+				static function ( array $entry ): bool {
+					return empty( $entry['result'] );
+				}
+			)
+		);
+		foreach ( $pending as $position => $user_id ) {
+			$entry = $review['entries'][ $user_id ];
 			if ( 'keep' === $entry['decision'] ) {
 				$entry['result'] = array( 'status' => 'kept' );
+			} elseif ( isset( $done[ $user_id ] ) ) {
+				// An earlier call applied this account and stopped before it saved the result.
+				$entry['result'] = self::result_of( $done[ $user_id ] );
 			} else {
-				$entry['result'] = $this->apply_entry( $entry, $batch );
-				if ( 'applied' === $entry['result']['status'] ) {
-					$batch = $batch ? $batch : (int) ( $this->changes->get( (int) $entry['result']['change_id'] )['batch'] ?? 0 );
-				}
+				$entry['result'] = $this->apply_entry( $entry, $batch, $id );
+			}
+			if ( 'applied' === $entry['result']['status'] ) {
+				$batch = $batch ? $batch : (int) ( $this->changes->get( (int) $entry['result']['change_id'] )['batch'] ?? 0 );
 			}
 			$review['entries'][ $user_id ] = $entry;
+			$review['batch']               = $batch;
+			$chunk[]                       = $user_id;
+			++$handled;
+
+			$last = count( $pending ) - 1 === $position;
+			if ( count( $chunk ) >= $size || $last ) {
+				$this->save_entries( $review, $chunk );
+				$this->save_details( $review );
+				$chunk = array();
+			}
+			if ( ! $last && ( ( $max > 0 && $handled >= $max ) || microtime( true ) - $started >= $seconds ) ) {
+				$stopped = true;
+				break;
+			}
 		}
 
+		if ( $chunk ) {
+			$this->save_entries( $review, $chunk );
+			$this->save_details( $review );
+		}
+
+		if ( $stopped ) {
+			if ( $batch ) {
+				$this->report->rebuild();
+			}
+
+			return $review;
+		}
+
+		$review['applying']    = false;
 		$review['status']      = 'finished';
 		$review['finished']    = time();
 		$review['finished_by'] = get_current_user_id();
 		$review['batch']       = $batch;
-		$this->save_review( $review );
+		$this->save_details( $review );
 
 		if ( $batch ) {
 			$this->report->rebuild();
@@ -601,6 +667,21 @@ final class Reviews implements Service {
 	}
 
 	/**
+	 * How many accounts of a review have no result yet.
+	 *
+	 * @param array $review The review.
+	 * @return int
+	 */
+	public static function pending_count( array $review ): int {
+		$left = 0;
+		foreach ( (array) $review['entries'] as $entry ) {
+			$left += empty( $entry['result'] ) ? 1 : 0;
+		}
+
+		return $left;
+	}
+
+	/**
 	 * Throws an open review away. A finished review is evidence and stays.
 	 *
 	 * @param int $id Review ID.
@@ -613,6 +694,9 @@ final class Reviews implements Service {
 		}
 		if ( 'open' !== $review['status'] ) {
 			return new \WP_Error( 'role_right_sizer_review_closed', __( 'A finished review is kept as evidence and cannot be discarded.', 'role-right-sizer' ) );
+		}
+		if ( ! empty( $review['applying'] ) ) {
+			return new \WP_Error( 'role_right_sizer_review_applying', __( 'Finishing has already changed some accounts. Finish the review to carry on.', 'role-right-sizer' ) );
 		}
 
 		$log          = $this->load( false );
@@ -1212,7 +1296,7 @@ final class Reviews implements Service {
 	 * @return array{review: array, entry: array}|\WP_Error
 	 */
 	private function set_decision( array $review, int $user_id, string $decision, string $role, string $note ) {
-		if ( 'open' !== $review['status'] ) {
+		if ( 'open' !== $review['status'] || ! empty( $review['applying'] ) ) {
 			return new \WP_Error( 'role_right_sizer_review_closed', __( 'That review is finished, so its decisions cannot change.', 'role-right-sizer' ) );
 		}
 		if ( ! isset( $review['entries'][ $user_id ] ) || ! Access::can_view_user( $user_id ) ) {
@@ -1302,13 +1386,48 @@ final class Reviews implements Service {
 	}
 
 	/**
+	 * The changes a review made so far, by account.
+	 *
+	 * @param int $id Review ID.
+	 * @return array<int, array>
+	 */
+	private function applied_by_review( int $id ): array {
+		$found = array();
+		foreach ( $this->changes->all() as $change ) {
+			if ( (int) ( $change['review'] ?? 0 ) === $id && ! empty( $change['user_id'] ) ) {
+				$found[ (int) $change['user_id'] ] = $change;
+			}
+		}
+
+		return $found;
+	}
+
+	/**
+	 * The result of an entry that was applied, from the change that applied it.
+	 *
+	 * @param array $change The change.
+	 * @return array
+	 */
+	private static function result_of( array $change ): array {
+		return array(
+			'status'    => 'applied',
+			'message'   => '',
+			'change_id' => (int) $change['id'],
+			'before'    => (array) $change['before'],
+			'after'     => (array) $change['after'],
+			'lost'      => (array) $change['lost'],
+		);
+	}
+
+	/**
 	 * Applies one decision and describes the result.
 	 *
 	 * @param array $entry The entry.
-	 * @param int   $batch Batch to add the change to, 0 to start one.
+	 * @param int   $batch  Batch to add the change to, 0 to start one.
+	 * @param int   $review Review ID, noted on the change so a stopped finish can find it.
 	 * @return array The result for the entry.
 	 */
-	private function apply_entry( array $entry, int $batch ): array {
+	private function apply_entry( array $entry, int $batch, int $review = 0 ): array {
 		$user_id = (int) $entry['user_id'];
 		$to      = 'remove' === $entry['decision'] ? '' : (string) $entry['role'];
 
@@ -1322,7 +1441,7 @@ final class Reviews implements Service {
 			);
 		}
 
-		$change = $this->applier->apply_role( $user_id, $to, $batch );
+		$change = $this->applier->apply_role( $user_id, $to, $batch, 'review', $review );
 		if ( is_wp_error( $change ) ) {
 			return array(
 				'status'  => 'failed',
@@ -1757,6 +1876,7 @@ final class Reviews implements Service {
 					'finished'    => 0,
 					'finished_by' => 0,
 					'batch'       => 0,
+					'applying'    => false,
 				),
 				$review
 			);
