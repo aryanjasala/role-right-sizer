@@ -149,6 +149,8 @@ The report is built 100 users at a time. A build runs up to 20 batches in the re
 | `role_right_sizer_review_due_days` | filter | `( int $days )`. Days from now a new review is due, as the form's default. Default 14, 0 for no date |
 | `role_right_sizer_review_reminder_days` | filter | `( int $days )`. Days before the due date the reviewers get a reminder. Default 3 |
 | `role_right_sizer_review_limit` | filter | `( int $limit )`. Most accounts one review can hold. A bigger site is refused. Default 5000 |
+| `role_right_sizer_review_finish_batch` | filter | `( int $size )`. Accounts finishing applies before it saves its progress. Default 50 |
+| `role_right_sizer_review_finish_seconds` | filter | `( int $seconds )`. Seconds one Finish call may spend before it stops and the review waits for Finish again. Default 20 |
 | `role_right_sizer_review_keep` | filter | `( int $keep )`. Finished reviews kept for the audit trail, newest first. Default 20 |
 | `role_right_sizer_review_used_limit` | filter | `( int $limit )`. Used capabilities kept per account in a snapshot, newest first. Default 12 |
 | `role_right_sizer_review_note_length` | filter | `( int $length )`. Longest note on an account. Default 500 |

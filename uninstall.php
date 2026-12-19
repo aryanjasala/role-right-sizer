@@ -24,6 +24,10 @@ function role_right_sizer_uninstall_site(): void {
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Uninstall cleanup of transients with this plugin's own prefix.
 	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s", $wpdb->esc_like( '_transient_role_right_sizer_probe_' ) . '%', $wpdb->esc_like( '_transient_timeout_role_right_sizer_probe_' ) . '%' ) );
 
+	// The entries of each access review are stored in options of their own.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Uninstall cleanup of options with this plugin's own prefix.
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( 'role_right_sizer_review_' ) . '%' ) );
+
 	wp_clear_scheduled_hook( 'role_right_sizer_build' );
 	wp_clear_scheduled_hook( 'role_right_sizer_daily' );
 	wp_clear_scheduled_hook( 'role_right_sizer_trial_check' );
