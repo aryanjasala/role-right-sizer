@@ -10,7 +10,9 @@ namespace AryanX\Axle\RoleRightSizer\Admin;
 use AryanX\Axle\RoleRightSizer\Access;
 use AryanX\Axle\RoleRightSizer\Applier;
 use AryanX\Axle\RoleRightSizer\Changes;
+use AryanX\Axle\RoleRightSizer\Keys;
 use AryanX\Axle\RoleRightSizer\Reviews;
+use AryanX\Axle\RoleRightSizer\Settings;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -132,6 +134,23 @@ final class ReviewsTab {
 				$args['rrs_count']  = $changed;
 				$args['rrs_failed'] = $failed;
 				$args['rrs_batch']  = (int) $result['batch'];
+
+				return $args;
+
+			case 'review_revoke_keys':
+				$result = $this->reviews->revoke_keys(
+					$id,
+					isset( $_POST['user'] ) ? absint( $_POST['user'] ) : 0,
+					isset( $_POST['what'] ) ? sanitize_key( wp_unslash( $_POST['what'] ) ) : ''
+				);
+				if ( is_wp_error( $result ) ) {
+					return array(
+						'rrs_errors' => self::code( $result ),
+						'review'     => $id,
+					);
+				}
+				$args['rrs_done']  = 'review_keys_revoked';
+				$args['rrs_count'] = (int) $result['revoked']['passwords'] + (int) $result['revoked']['sessions'];
 
 				return $args;
 
@@ -654,6 +673,146 @@ final class ReviewsTab {
 				</p>
 			<?php endif; ?>
 		</form>
+		<?php
+		if ( $open ) {
+			$this->render_keys( $id, $entries );
+		}
+	}
+
+	/**
+	 * Prints the application passwords and sessions of the accounts on this page, with Revoke.
+	 *
+	 * Outside the decision form, because each Revoke is a form of its own. The list is read
+	 * live, so it shows what is there now. The review keeps only counts and the last use.
+	 *
+	 * @param int     $id      Review ID.
+	 * @param array[] $entries The entries on this page.
+	 */
+	private function render_keys( int $id, array $entries ): void {
+		$me = get_current_user_id();
+		/**
+		 * Filters the most application passwords and sessions listed for one account.
+		 *
+		 * @param int $limit Default 20.
+		 */
+		$limit = Settings::clamp( apply_filters( 'role_right_sizer_keys_limit', 20 ), 20, 1, 200 );
+		$rows  = array();
+		foreach ( $entries as $entry ) {
+			$uid = (int) $entry['user_id'];
+			if ( ! empty( $entry['erased'] ) || ! Access::can_view_user( $uid ) ) {
+				continue;
+			}
+			$passwords = Keys::passwords( $uid );
+			$sessions  = Keys::sessions( $uid );
+			if ( $passwords || $sessions || $entry['revoked'] ) {
+				$rows[] = array(
+					'entry'     => $entry,
+					'passwords' => $passwords,
+					'sessions'  => $sessions,
+				);
+			}
+		}
+		if ( ! $rows ) {
+			return;
+		}
+		?>
+		<section class="axle-card rrs-keys">
+			<h2 class="axle-card__title"><?php esc_html_e( 'Application passwords and sessions', 'role-right-sizer' ); ?></h2>
+			<p class="axle-muted"><?php esc_html_e( 'These let someone in without the password form. Check when each was last used and from where before you choose Keep. Revoking cannot be undone: an application password is gone for good and a session has to sign in again.', 'role-right-sizer' ); ?></p>
+			<?php foreach ( $rows as $row ) : ?>
+				<?php
+				$entry = $row['entry'];
+				$uid   = (int) $entry['user_id'];
+				?>
+				<details class="rrs-keys-person">
+					<summary>
+						<strong><?php echo esc_html( (string) $entry['name'] ); ?></strong>
+						<span class="axle-muted">
+							<?php
+							/* translators: 1: number of application passwords, 2: number of sessions. */
+							echo esc_html( sprintf( __( '%1$s application passwords, %2$s sessions', 'role-right-sizer' ), number_format_i18n( count( $row['passwords'] ) ), number_format_i18n( count( $row['sessions'] ) ) ) );
+							?>
+						</span>
+					</summary>
+					<?php if ( $row['passwords'] ) : ?>
+						<table class="widefat striped rrs-table">
+							<caption class="screen-reader-text"><?php esc_html_e( 'Application passwords', 'role-right-sizer' ); ?></caption>
+							<thead><tr>
+								<th scope="col"><?php esc_html_e( 'Name', 'role-right-sizer' ); ?></th>
+								<th scope="col"><?php esc_html_e( 'Created', 'role-right-sizer' ); ?></th>
+								<th scope="col"><?php esc_html_e( 'Last used', 'role-right-sizer' ); ?></th>
+								<th scope="col"><?php esc_html_e( 'From', 'role-right-sizer' ); ?></th>
+							</tr></thead>
+							<tbody>
+								<?php foreach ( array_slice( $row['passwords'], 0, $limit ) as $item ) : ?>
+									<tr>
+										<td><?php echo esc_html( $item['name'] ); ?></td>
+										<td><?php Screen::print_time( $item['created'] ); ?></td>
+										<td><?php Screen::print_time( $item['last_used'], __( 'Never', 'role-right-sizer' ) ); ?></td>
+										<td><?php echo esc_html( '' === $item['last_ip'] ? '-' : $item['last_ip'] ); ?></td>
+									</tr>
+								<?php endforeach; ?>
+							</tbody>
+						</table>
+					<?php endif; ?>
+					<?php if ( $row['sessions'] ) : ?>
+						<table class="widefat striped rrs-table">
+							<caption class="screen-reader-text"><?php esc_html_e( 'Sessions', 'role-right-sizer' ); ?></caption>
+							<thead><tr>
+								<th scope="col"><?php esc_html_e( 'Signed in', 'role-right-sizer' ); ?></th>
+								<th scope="col"><?php esc_html_e( 'From', 'role-right-sizer' ); ?></th>
+								<th scope="col"><?php esc_html_e( 'Browser', 'role-right-sizer' ); ?></th>
+							</tr></thead>
+							<tbody>
+								<?php foreach ( array_slice( $row['sessions'], 0, $limit ) as $item ) : ?>
+									<tr>
+										<td><?php Screen::print_time( $item['login'] ); ?></td>
+										<td><?php echo esc_html( '' === $item['ip'] ? '-' : $item['ip'] ); ?></td>
+										<td><?php echo esc_html( $item['agent'] ); ?></td>
+									</tr>
+								<?php endforeach; ?>
+							</tbody>
+						</table>
+					<?php endif; ?>
+					<?php if ( $entry['revoked'] ) : ?>
+						<p class="axle-muted">
+							<?php
+							/* translators: 1: number of application passwords, 2: number of sessions. */
+							echo esc_html( sprintf( __( 'Revoked earlier in this review: %1$s application passwords, %2$s sessions.', 'role-right-sizer' ), number_format_i18n( (int) $entry['revoked']['passwords'] ), number_format_i18n( (int) $entry['revoked']['sessions'] ) ) );
+							?>
+						</p>
+					<?php endif; ?>
+					<?php if ( $me !== $uid && Access::can_manage_user( $uid ) && ( $row['passwords'] || $row['sessions'] ) ) : ?>
+						<div class="axle-actions">
+							<?php
+							foreach ( array(
+								'passwords' => array( __( 'Revoke application passwords', 'role-right-sizer' ), (bool) $row['passwords'] ),
+								'sessions'  => array( __( 'Sign out everywhere', 'role-right-sizer' ), (bool) $row['sessions'] ),
+							) as $what => $option ) {
+								if ( ! $option[1] ) {
+									continue;
+								}
+								Screen::print_action(
+									'review_revoke_keys',
+									$option[0],
+									array(
+										'review' => $id,
+										'user'   => $uid,
+										'what'   => $what,
+									),
+									array(
+										'confirm'       => __( 'This cannot be undone. It goes into the change log and the evidence of this review without an Undo button.', 'role-right-sizer' ),
+										'confirm_label' => $option[0],
+										'danger'        => true,
+									)
+								);
+							}
+							?>
+						</div>
+					<?php endif; ?>
+				</details>
+			<?php endforeach; ?>
+		</section>
 		<?php
 	}
 
