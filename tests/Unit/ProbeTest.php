@@ -371,7 +371,7 @@ final class ProbeTest extends PluginTestCase {
 		$this->current_user = 4;
 		Functions\when( 'current_user_can' )->alias(
 			function ( $cap ) {
-				return in_array( $cap, array( 'promote_user', 'upload_files' ), true );
+				return in_array( $cap, array( 'edit_user', 'promote_user', 'upload_files' ), true );
 			}
 		);
 		Functions\when( 'get_editable_roles' )->alias(
