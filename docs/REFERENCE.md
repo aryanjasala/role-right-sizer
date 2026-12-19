@@ -25,7 +25,8 @@ On **Users > Right-Sizer > Trials** you can restore the old role at any time, ex
 1. **Start a review.** It takes a snapshot of every account you may edit (`edit_user`): roles, last login and activity, the capabilities they used, and what Right-Sizer recommended at that moment. A name, a due date (14 days from now by default, `role_right_sizer_review_due_days`) and the people to tell are optional. Starting changes nothing. One review is open at a time. A site with more accounts than `role_right_sizer_review_limit` (5000) is refused, not cut short.
 2. **Decide for each account.** Keep, Reduce to a role or Remove access. **Reduce to** lists only roles that grant fewer capabilities than the person has now, all of them ones they already have (the recommended role is preselected, otherwise nothing is), and the server refuses any other role, from the screen, WP-CLI or an ability, with an optional note. "Keep everyone not decided yet" marks the rest Keep. Decisions are saved with who made them and when, and several people can work on the same review. Your own account and accounts you may not change (`promote_user`) can only be kept.
 3. **Finish.** Every account needs a decision. The screen first lists what finishing would change and what it would skip, with the capabilities each person loses. Finishing applies Reduce and Remove through the change log as one batch, with the same protections as Apply: never your own account, never the last administrator, never the exclude list, never more access than the person has now, and not someone on a trial. An account that cannot be changed is recorded with the reason and does not stop the others. **Undo all changes** puts the batch back; the evidence then says which changes were undone.
-4. **Export the evidence.** **Download CSV** has one row per account: roles at the review, recommendation, decision, note, who decided and when, the outcome, the roles after, the capabilities lost and the change number. **Open printable report** is a plain HTML page with the same, who started and finished the review, and counts. Use the browser's Print command to save it as a PDF. Both leave out accounts you may not edit and say how many.
+4. **Look at the keys.** Each account on the page with an application password or a login session is listed under **Application passwords and sessions**: name, when it was made, when it was last used and from which address. The list is read live. The review itself keeps only the counts, the last use and the last address for each account (`role_right_sizer_review_keys` turns that off). **Revoke application passwords** and **Sign out everywhere** delete them for good, only in an open review, never for your own account, and only for accounts you may change. It cannot be undone and the screen says so first. The change log gets a row without an Undo button, and the evidence says what was revoked, when and by whom.
+5. **Export the evidence.** **Download CSV** has one row per account: roles at the review, recommendation, decision, note, who decided and when, the outcome, the roles after, the capabilities lost and the change number. **Open printable report** is a plain HTML page with the same, who started and finished the review, and counts. Use the browser's Print command to save it as a PDF. Both leave out accounts you may not edit and say how many.
 
 An open review emails its reviewers a few days before the due date (`role_right_sizer_review_reminder_days`, 3) and again when it is overdue. Once `review_interval` days (90 by default, 0 for never, `role_right_sizer_review_interval_days`) have passed since the last finished review, an email goes to the site admin address once, and Site Health says a review is due. An open review past its date shows in Site Health too. Set the interval on the Settings tab or with `wp role-right-sizer settings --review-interval=60`.
 
@@ -110,6 +111,9 @@ The report is built 100 users at a time. A build runs up to 20 batches in the re
 | --- | --- | --- |
 | `role_right_sizer_capability` | filter | `( string $capability )`. Who may open the screen, the CSV and the abilities. Default `promote_users`. Details about one account also need `edit_user` for that account, and changing it needs `promote_user` |
 | `role_right_sizer_can_view_user` | filter | `( bool $allowed, int $user_id )`. Whether the current user may see capabilities, usage, changes and trials of an account. Default whether they may edit it. WP-CLI always may |
+| `role_right_sizer_review_keys` | filter | `( bool $record )`. Whether a review records each account's application passwords and sessions when it starts. Default true |
+| `role_right_sizer_keys_limit` | filter | `( int $limit )`. Most application passwords and sessions listed for one account. Default 20 |
+| `role_right_sizer_keys_revoked` | action | `( array $change, array $entry, int $review_id )`. Application passwords or sessions were revoked during a review |
 | `role_right_sizer_hook_capability_map` | filter | `( array $map )`. Hook name => capability, list of capabilities, or a callable that gets the hook's arguments and returns capabilities. Read on `init` |
 | `role_right_sizer_screen_capability` | filter | `( string $cap, WP_Screen\|null $screen )`. The capability an admin screen visit counts as. `''` records nothing |
 | `role_right_sizer_ignored_capabilities` | filter | `( string[] $caps )`. Never counted as used, lost or unused. Default `exist` and `level_0` to `level_10` |
@@ -149,6 +153,8 @@ The report is built 100 users at a time. A build runs up to 20 batches in the re
 | `role_right_sizer_review_due_days` | filter | `( int $days )`. Days from now a new review is due, as the form's default. Default 14, 0 for no date |
 | `role_right_sizer_review_reminder_days` | filter | `( int $days )`. Days before the due date the reviewers get a reminder. Default 3 |
 | `role_right_sizer_review_limit` | filter | `( int $limit )`. Most accounts one review can hold. A bigger site is refused. Default 5000 |
+| `role_right_sizer_review_finish_batch` | filter | `( int $size )`. Accounts finishing applies before it saves its progress. Default 50 |
+| `role_right_sizer_review_finish_seconds` | filter | `( int $seconds )`. Seconds one Finish call may spend before it stops and the review waits for Finish again. Default 20 |
 | `role_right_sizer_review_keep` | filter | `( int $keep )`. Finished reviews kept for the audit trail, newest first. Default 20 |
 | `role_right_sizer_review_used_limit` | filter | `( int $limit )`. Used capabilities kept per account in a snapshot, newest first. Default 12 |
 | `role_right_sizer_review_note_length` | filter | `( int $length )`. Longest note on an account. Default 500 |
@@ -272,6 +278,8 @@ wp role-right-sizer review list [--status=open|finished] [--format=...]
 wp role-right-sizer review show <review-id> [--undecided] [--format=...]
 wp role-right-sizer review decide <review-id> <user> <keep|reduce|remove> [--role=<role>] [--note=<text>]
 wp role-right-sizer review keep-rest <review-id>
+wp role-right-sizer review keys <review-id> <user> [--format=...]
+wp role-right-sizer review revoke-keys <review-id> <user> [--what=passwords|sessions|all] [--yes]
 wp role-right-sizer review finish <review-id> [--yes]
 wp role-right-sizer review discard <review-id> [--yes]
 wp role-right-sizer review export <review-id> [--format=csv|html] [--file=<path>]

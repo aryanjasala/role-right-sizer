@@ -8,6 +8,7 @@
 namespace AryanX\Axle\RoleRightSizer\Cli;
 
 use AryanX\Axle\RoleRightSizer\Abilities;
+use AryanX\Axle\RoleRightSizer\Keys;
 use AryanX\Axle\RoleRightSizer\Reviews;
 
 defined( 'ABSPATH' ) || exit;
@@ -210,6 +211,97 @@ final class ReviewCommand {
 	}
 
 	/**
+	 * Lists an account's application passwords and sessions, as they are now.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <review>
+	 * : Review ID.
+	 *
+	 * <user>
+	 * : User ID, username or email.
+	 *
+	 * [--format=<format>]
+	 * : table, csv, json or yaml.
+	 * ---
+	 * default: table
+	 * ---
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Named arguments.
+	 */
+	public function keys( array $args, array $assoc_args ): void {
+		$review = $this->find( $args );
+		$user   = Abilities::find_user( $args[1] ?? '' );
+		if ( ! $user || ! isset( $review['entries'][ $user->ID ] ) ) {
+			\WP_CLI::error( 'That account is not in this review.' );
+		}
+
+		$rows = array();
+		foreach ( Keys::passwords( $user->ID ) as $item ) {
+			$rows[] = array(
+				'kind'      => 'application password',
+				'name'      => $item['name'],
+				'created'   => gmdate( 'Y-m-d H:i', $item['created'] ),
+				'last_used' => $item['last_used'] ? gmdate( 'Y-m-d H:i', $item['last_used'] ) : 'never',
+				'from'      => $item['last_ip'],
+			);
+		}
+		foreach ( Keys::sessions( $user->ID ) as $item ) {
+			$rows[] = array(
+				'kind'      => 'session',
+				'name'      => $item['agent'],
+				'created'   => gmdate( 'Y-m-d H:i', $item['login'] ),
+				'last_used' => '',
+				'from'      => $item['ip'],
+			);
+		}
+
+		\WP_CLI\Utils\format_items( (string) ( $assoc_args['format'] ?? 'table' ), $rows, array( 'kind', 'name', 'created', 'last_used', 'from' ) );
+	}
+
+	/**
+	 * Revokes an account's application passwords or sessions during an open review. This cannot be undone.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <review>
+	 * : Review ID.
+	 *
+	 * <user>
+	 * : User ID, username or email.
+	 *
+	 * [--what=<what>]
+	 * : passwords, sessions or all.
+	 * ---
+	 * default: all
+	 * ---
+	 *
+	 * [--yes]
+	 * : Do not ask for confirmation.
+	 *
+	 * @subcommand revoke-keys
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Named arguments.
+	 */
+	public function revoke_keys( array $args, array $assoc_args ): void {
+		$review = $this->find( $args );
+		$user   = Abilities::find_user( $args[1] ?? '' );
+		if ( ! $user ) {
+			\WP_CLI::error( sprintf( 'No user found for "%s".', $args[1] ?? '' ) );
+		}
+		\WP_CLI::confirm( 'Revoke these keys? This cannot be undone.', $assoc_args );
+
+		$change = $this->reviews->revoke_keys( (int) $review['id'], $user->ID, (string) ( $assoc_args['what'] ?? 'all' ) );
+		if ( is_wp_error( $change ) ) {
+			\WP_CLI::error( $change->get_error_message() );
+		}
+
+		\WP_CLI::success( sprintf( 'Revoked %d application passwords and %d sessions. Change %d is in the log, without Undo.', $change['revoked']['passwords'], $change['revoked']['sessions'], $change['id'] ) );
+	}
+
+	/**
 	 * Marks every account without a decision as Keep.
 	 *
 	 * ## OPTIONS
@@ -254,10 +346,12 @@ final class ReviewCommand {
 		}
 		\WP_CLI::confirm( 'Apply these changes and close the review?', $assoc_args );
 
-		$result = $this->reviews->finish( (int) $review['id'] );
-		if ( is_wp_error( $result ) ) {
-			\WP_CLI::error( $result->get_error_message() );
-		}
+		do {
+			$result = $this->reviews->finish( (int) $review['id'] );
+			if ( is_wp_error( $result ) ) {
+				\WP_CLI::error( $result->get_error_message() );
+			}
+		} while ( 'finished' !== $result['status'] );
 
 		$counts = array();
 		foreach ( $result['entries'] as $entry ) {

@@ -150,9 +150,10 @@ final class Applier {
 	 * @param string $role    Role to give, '' to take every role away.
 	 * @param int    $batch   Batch to add the change to, 0 to start one.
 	 * @param string $kind    Kind to log the change as.
+	 * @param int    $review  Access review the change belongs to, 0 for none.
 	 * @return array|\WP_Error The change, or why it was refused.
 	 */
-	public function apply_role( int $user_id, string $role, int $batch = 0, string $kind = 'review' ) {
+	public function apply_role( int $user_id, string $role, int $batch = 0, string $kind = 'review', int $review = 0 ) {
 		$plan = $this->plan_role( $user_id, $role );
 		if ( is_wp_error( $plan ) ) {
 			return $plan;
@@ -170,6 +171,9 @@ final class Applier {
 			'after'   => '' === $role ? array() : array( $role ),
 			'lost'    => $plan['lost'],
 		);
+		if ( $review ) {
+			$change['review'] = $review;
+		}
 
 		$this->before_apply( $change, $user );
 		$this->assign( $user, $role );
@@ -442,6 +446,9 @@ final class Applier {
 		}
 		if ( $change['undone'] ) {
 			return new \WP_Error( 'role_right_sizer_undone', __( 'That change was already undone.', 'role-right-sizer' ) );
+		}
+		if ( ! empty( $change['final'] ) ) {
+			return new \WP_Error( 'role_right_sizer_irreversible', __( 'Revoked application passwords and sessions cannot be given back.', 'role-right-sizer' ) );
 		}
 
 		if ( 'fix_cap' === $change['kind'] ) {
