@@ -491,7 +491,7 @@ final class ReviewsTest extends PluginTestCase {
 		$this->changes->mark_undone( (int) $done['entries'][5]['result']['change_id'] );
 
 		$this->assertStringContainsString( 'Undone', $reviews->html( $done ) );
-		$this->assertMatchesRegularExpression( '/"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d"\r\n/', $reviews->csv( $done ) );
+		$this->assertMatchesRegularExpression( '/"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d","0","0","","",""\r\n/', $reviews->csv( $done ) );
 	}
 
 	public function test_erasing_a_person_keeps_the_decision_but_drops_their_details_and_name(): void {
