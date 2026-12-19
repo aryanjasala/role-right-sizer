@@ -73,9 +73,35 @@ final class Prober {
 		/**
 		 * Filters the admin files "Why can't they?" refuses to load.
 		 *
+		 * An entry such as `admin.php?page=my-plugin&action=delete` blocks any target that starts with it.
+		 *
 		 * @param string[] $blocked Default the files that act on a plain request or stream files.
 		 */
 		return Settings::strings( apply_filters( 'role_right_sizer_probe_blocked_screens', $blocked ) );
+	}
+
+	/**
+	 * Whether a screen target is on the blocked list.
+	 *
+	 * An entry without a query matches the admin file. An entry with a query
+	 * (`admin.php?page=my-plugin&action=delete`) matches a target that starts with it,
+	 * so one plugin screen that acts on a plain request can be blocked without
+	 * blocking `admin.php` for everyone.
+	 *
+	 * @param string $target The target, such as `admin.php?page=my-plugin`.
+	 * @return bool
+	 */
+	public static function is_blocked_screen( string $target ): bool {
+		$target = strtolower( $target );
+		$file   = strtolower( (string) strtok( $target, '?' ) );
+		foreach ( self::blocked_screens() as $entry ) {
+			$entry = strtolower( $entry );
+			if ( false === strpos( $entry, '?' ) ? $entry === $file : 0 === strpos( $target, $entry ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -195,7 +221,7 @@ final class Prober {
 			if ( 1 !== preg_match( '/^([a-z0-9_-]+\.php)(\?[A-Za-z0-9_=&%.,+\[\]-]*)?$/i', $target, $match ) ) {
 				return new \WP_Error( 'role_right_sizer_probe_target', __( 'Name an admin screen of this site, such as upload.php or admin.php?page=my-plugin.', 'role-right-sizer' ) );
 			}
-			if ( in_array( strtolower( $match[1] ), self::blocked_screens(), true ) ) {
+			if ( self::is_blocked_screen( $target ) ) {
 				return new \WP_Error( 'role_right_sizer_probe_blocked', __( 'That file acts on a plain request, so it cannot be loaded as another person. Check the screen that uses it instead.', 'role-right-sizer' ) );
 			}
 
