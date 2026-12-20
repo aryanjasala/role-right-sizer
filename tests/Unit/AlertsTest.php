@@ -178,6 +178,19 @@ final class AlertsTest extends PluginTestCase {
 		$this->assertSame( 'role_right_sizer_alert_gone', $alerts->put_back( $id )->get_error_code() );
 	}
 
+	public function test_an_alert_about_an_account_you_may_not_edit_cannot_be_dismissed(): void {
+		$alerts = $this->alerts();
+		$this->meta[2]['wp_capabilities'] = array( 'editor' => true );
+		$alerts->user_meta_updated( 1, 2, 'wp_capabilities', array( 'administrator' => true ) );
+		$alerts->flush();
+		$id = $alerts->all()[0]['id'];
+
+		$this->no_access = array( 2 );
+		$this->assertFalse( $alerts->dismiss( $id ) );
+		$this->no_access = array();
+		$this->assertSame( 'new', $alerts->get( $id )['status'] );
+	}
+
 	public function test_putting_back_gives_the_earlier_role_back_through_the_change_log(): void {
 		$alerts = $this->alerts();
 		$this->meta[2]['wp_capabilities'] = array( 'editor' => true );

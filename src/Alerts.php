@@ -198,6 +198,11 @@ final class Alerts implements Service {
 	 * @return bool Whether there was an open event.
 	 */
 	public function dismiss( int $id ): bool {
+		$event = $this->get( $id );
+		if ( $event && ! empty( $event['user_id'] ) && ! Access::can_view_user( (int) $event['user_id'] ) ) {
+			return false;
+		}
+
 		return $this->set_status( $id, 'dismissed' );
 	}
 
