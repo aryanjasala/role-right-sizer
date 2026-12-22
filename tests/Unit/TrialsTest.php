@@ -219,6 +219,19 @@ final class TrialsTest extends PluginTestCase {
 		$this->assertSame( 'role_right_sizer_trial_closed', $trials->restore( $trial['id'] )->get_error_code() );
 	}
 
+	public function test_restoring_is_refused_when_the_role_changed_during_the_trial(): void {
+		$trials = $this->trials();
+		$trial  = $trials->start( 5 );
+		$this->users[5]->roles = array( 'author' );
+
+		$result = $trials->restore( $trial['id'] );
+
+		$this->assertSame( 'role_right_sizer_roles_changed', $result->get_error_code() );
+		$this->assertSame( array( 'author' ), $this->users[5]->roles );
+		$this->assertSame( 'active', $trials->get( $trial['id'] )['status'] );
+		$this->assertSame( 0, $this->changes->get( $trial['change_id'] )['undone'] );
+	}
+
 	public function test_undoing_the_change_from_the_log_closes_the_trial(): void {
 		$trials = $this->trials();
 		$trial  = $trials->start( 5 );
