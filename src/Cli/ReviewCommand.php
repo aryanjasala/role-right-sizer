@@ -254,10 +254,12 @@ final class ReviewCommand {
 		}
 		\WP_CLI::confirm( 'Apply these changes and close the review?', $assoc_args );
 
-		$result = $this->reviews->finish( (int) $review['id'] );
-		if ( is_wp_error( $result ) ) {
-			\WP_CLI::error( $result->get_error_message() );
-		}
+		do {
+			$result = $this->reviews->finish( (int) $review['id'] );
+			if ( is_wp_error( $result ) ) {
+				\WP_CLI::error( $result->get_error_message() );
+			}
+		} while ( 'finished' !== $result['status'] );
 
 		$counts = array();
 		foreach ( $result['entries'] as $entry ) {
