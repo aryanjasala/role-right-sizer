@@ -60,10 +60,9 @@ It is cheap enough for busy sites: everything is collected in memory and written
 
 * Filters for every default, limit and list, and actions for every change and undo. See the reference on GitHub.
 * WP-CLI: `wp role-right-sizer report`, `usage`, `apply`, `undo`, `changes`, `settings`, `forget`, `trial start|list|denials|restore|extend|keep`, `review start|list|show|decide|keep-rest|keys|revoke-keys|finish|discard|export`, `alerts list|dismiss|put-back`, `impact <role> <capability>` and `access check|fix`.
-* On WordPress 6.9 and later, abilities let AI agents read the recommendations and the change log, apply one, undo it, run a trial, and check why a person cannot do something, with the same protections. They can also list access reviews and export their evidence, but never decide one.
+* On WordPress 6.9 and later, read-only abilities let AI agents read the recommendations, usage, the change log, trials and access reviews, export a review's evidence, and check why a person cannot do something. No ability changes a role: that is done on the screen or in WP-CLI.
 * A CSV download of every user you may edit, with their role, recommended role, last activity and the capabilities they used. Someone who may open the screen but not edit an account never sees that account's capabilities, in the screen, the CSV, REST or an ability.
 * A Site Health check that says when accounts have more access than they use, when a trial is over and waits for a decision, or when it is time for the next access review. Leftover capabilities on roles are mentioned as housekeeping, not as a security issue.
-* With Axle Agent Approvals active, an approver sees what a held change would do before approving it.
 
 = Privacy =
 
@@ -117,7 +116,7 @@ Yes, but only what you could give yourself: a capability you hold, or a role who
 
 = Can an AI agent decide an access review? =
 
-No. Agents can list reviews and export their evidence. Starting, deciding and finishing a review are for people.
+No. Agents can list reviews and export their evidence. Starting, deciding and finishing a review are for people, and so is every other change to a role.
 
 = Can I undo a change much later? =
 

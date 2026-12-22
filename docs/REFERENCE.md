@@ -49,7 +49,7 @@ wp role-right-sizer access fix pat --cap=upload_files [--dry-run] [--yes]
 wp role-right-sizer access fix pat --role=author
 ```
 
-The abilities `role-right-sizer/check-access` (read-only) and `role-right-sizer/give-access` do the same for agents. A site that cannot reach its own address from the server (some Docker setups) points the request somewhere that works with `role_right_sizer_probe_fetch_url` and `role_right_sizer_probe_request_args`.
+The read-only ability `role-right-sizer/check-access` does the same for agents. A site that cannot reach its own address from the server (some Docker setups) points the request somewhere that works with `role_right_sizer_probe_fetch_url` and `role_right_sizer_probe_request_args`.
 
 ## Usage recording
 
@@ -97,9 +97,9 @@ Recommendations stay hidden until tracking has run for the learning period (30 d
   - A capability only counts once it has been on the role since the start of the window, or since tracking began if that is later, and for at least a whole learning period. One a plugin added last week never had the chance to be used. The capability history below records when each role gained each capability. A capability put back with Undo counts from that moment too, so a suggestion you undid does not come back for a whole window.
   - Each one says who it belongs to, when that can be told: the plugin that added it (read from the call stack when the role changed), a registered post type or taxonomy that checks it, or an active plugin whose folder name is in the capability name (`manage_woocommerce`). Filter it with `role_right_sizer_capability_owner`. The screen groups them by role and owner, and `apply --all` leaves the ones of an active owner alone unless you add `--include-plugin-caps`.
 
-**Alerts.** Role Right-Sizer also notices when access grows without it: an account becomes an administrator (any role that can manage options), an account is given a capability of its own, or a role gains a capability. Each is an alert with who did it (a logged-in user, WP-CLI, a scheduled task or the plugin whose code made the change), one email per request to the site admin address, a note in Site Health and a card on the Changes tab. A new administrator can be put back to the roles the account had, through the change log, so Undo works. Not alerts: anything Role Right-Sizer itself applied or undid, anything Axle Elevate does, and capabilities a role gains while a plugin is activated, updated or installed. Alerts are kept for 90 days (`role_right_sizer_alert_keep_days`) and are part of the personal data exporter and eraser.
-
 **Impact preview.** The confirmation step for a capability on a role opens a list of the people who have the role, when each last used the capability, and who would really lose it: people who hold it through another role or on their own account keep it. Use while Axle Elevate lent access is shown apart and never counts as use of the role. Only accounts you may edit are listed or counted, so the list never reveals who else exists. It stops at 500 people (`role_right_sizer_impact_limit`). `wp role-right-sizer impact <role> <capability>` prints the same list. It changes nothing.
+
+**Alerts.** Role Right-Sizer also notices when access grows without it: an account becomes an administrator (any role that can manage options), an account is given a capability of its own, or a role gains a capability. Each is an alert with who did it (a logged-in user, WP-CLI, a scheduled task or the plugin whose code made the change), one email per request to the site admin address, a note in Site Health and a card on the Changes tab. A new administrator can be put back to the roles the account had, through the change log, so Undo works. Not alerts: anything Role Right-Sizer itself applied or undid, anything Axle Elevate does, and capabilities a role gains while a plugin is activated, updated or installed. Alerts are kept for 90 days (`role_right_sizer_alert_keep_days`) and are part of the personal data exporter and eraser.
 
 Site Health only makes it a security recommendation when accounts have more access than they use. Leftover capabilities on roles are mentioned as housekeeping: a capability no code checks grants nothing. Capabilities of an active owner are not counted.
 
@@ -115,16 +115,16 @@ The report is built 100 users at a time. A build runs up to 20 batches in the re
 | --- | --- | --- |
 | `role_right_sizer_capability` | filter | `( string $capability )`. Who may open the screen, the CSV and the abilities. Default `promote_users`. Details about one account also need `edit_user` for that account, and changing it needs `edit_user` and `promote_user` for that account |
 | `role_right_sizer_can_view_user` | filter | `( bool $allowed, int $user_id )`. Whether the current user may see capabilities, usage, changes and trials of an account. Default whether they may edit it. WP-CLI always may |
-| `role_right_sizer_review_keys` | filter | `( bool $record )`. Whether a review records each account's application passwords and sessions when it starts. Default true |
-| `role_right_sizer_keys_limit` | filter | `( int $limit )`. Most application passwords and sessions listed for one account. Default 20 |
-| `role_right_sizer_keys_revoked` | action | `( array $change, array $entry, int $review_id )`. Application passwords or sessions were revoked during a review |
+| `role_right_sizer_can_edit_role_cap` | filter | `( bool $allowed, string $role, string $cap )`. Whether the current user may remove a capability from a role, or put it back with Undo. Default: they hold the capability or `manage_options`. WP-CLI always may |
+| `role_right_sizer_impact_limit` | filter | `( int $limit )`. Most people an impact preview lists for one role. Default 500 |
+| `role_right_sizer_impact` | filter | `( array $result, string $role, string $cap )`. The impact preview before it is shown or returned |
 | `role_right_sizer_alert` | action | `( array $event )`. Access grew outside Role Right-Sizer and the alert was saved. `id`, `time`, `type` (`admin_gained`, `cap_gained`, `role_cap_gained`), `user_id`, `login`, `role`, `caps`, `before`, `by`, `source` |
 | `role_right_sizer_alert_ignore` | filter | `( bool $ignore, array $event )`. Leave a change out of the alerts. Default true for Axle Elevate, false otherwise |
 | `role_right_sizer_alert_recipients` | filter | `( string[] $emails )`. Who gets the email. Default the site admin email. Return an empty array to send none |
 | `role_right_sizer_alert_keep_days` | filter | `( int $days )`. Days alerts are kept. Default 90 |
-| `role_right_sizer_impact_limit` | filter | `( int $limit )`. Most people an impact preview lists for one role. Default 500 |
-| `role_right_sizer_impact` | filter | `( array $result, string $role, string $cap )`. The impact preview before it is shown or returned |
-| `role_right_sizer_can_edit_role_cap` | filter | `( bool $allowed, string $role, string $cap )`. Whether the current user may remove a capability from a role, or put it back with Undo. Default: they hold the capability or `manage_options`. WP-CLI always may |
+| `role_right_sizer_review_keys` | filter | `( bool $record )`. Whether a review records each account's application passwords and sessions when it starts. Default true |
+| `role_right_sizer_keys_limit` | filter | `( int $limit )`. Most application passwords and sessions listed for one account. Default 20 |
+| `role_right_sizer_keys_revoked` | action | `( array $change, array $entry, int $review_id )`. Application passwords or sessions were revoked during a review |
 | `role_right_sizer_hook_capability_map` | filter | `( array $map )`. Hook name => capability, list of capabilities, or a callable that gets the hook's arguments and returns capabilities. Read on `init` |
 | `role_right_sizer_screen_capability` | filter | `( string $cap, WP_Screen\|null $screen )`. The capability an admin screen visit counts as. `''` records nothing |
 | `role_right_sizer_ignored_capabilities` | filter | `( string[] $caps )`. Never counted as used, lost or unused. Default `exist` and `level_0` to `level_10` |
@@ -244,28 +244,17 @@ wp.hooks.addFilter( 'roleRightSizer.reviewLabel', 'my-plugin', ( label, count ) 
 
 ## Abilities
 
-On WordPress 6.9 and later, Role Right-Sizer registers [abilities](https://developer.wordpress.org/apis/abilities/), which AI agents find and run through the [MCP adapter](https://github.com/WordPress/mcp-adapter) and anything else through the REST API under `/wp-abilities/v1/`. Each one is marked public, which the MCP adapter needs before it lists an ability. All of them need the Role Right-Sizer capability, and the same protections apply as on the screen. Abilities that are about one account also check that you may edit (or, to change a role, promote) that account.
+On WordPress 6.9 and later, Role Right-Sizer registers [abilities](https://developer.wordpress.org/apis/abilities/), which AI agents find and run through the [MCP adapter](https://github.com/WordPress/mcp-adapter) and anything else through the REST API under `/wp-abilities/v1/`. Each one is marked public, which the MCP adapter needs before it lists an ability. All of them need the Role Right-Sizer capability, and the same protections apply as on the screen. Abilities that are about one account also check that you may edit that account. Every ability only reads: changing a role, starting a trial or deciding a review is done on the screen or in WP-CLI.
 
 | Ability | Does |
 | --- | --- |
 | `role-right-sizer/get-recommendations` | Read-only. `learning`, `learning_ends`, `built`, the user recommendations (`login`, `type`, `current`, `proposed`, `lost`, `last_active`) and the unused capabilities on roles (`role`, `cap`, `users`, `owner`, `owner_active`) |
 | `role-right-sizer/get-user-usage` | Read-only. For `user` (ID, username or email): every capability and ability with first and last use and whether it is in the window, last login and activity, and the recommendation |
-| `role-right-sizer/apply-recommendation` | Destructive, so the REST API runs it with `POST`. Applies the recommendation for `user_id`, or removes `capability` from `role`. Returns the logged change. Refused (400) for your own account, the last administrator and the exclude list |
-| `role-right-sizer/undo-change` | Destructive. Undoes `change_id`, or its whole batch with `batch: true` |
 | `role-right-sizer/get-changes` | Read-only. The change log, newest first, up to `limit`. Changes to accounts you may not edit are left out |
 | `role-right-sizer/list-trials` | Read-only. Trials, optionally only `open` (active or over and waiting), `active`, `ended`, `kept` or `restored`: who, days left, the roles, whether they asked for access back, and every denial with its count |
 | `role-right-sizer/list-reviews` | Read-only. Access reviews, optionally only `open` or `finished`: name, dates, how many accounts and how many Keep, Reduce and Remove decisions, and the change log batch |
 | `role-right-sizer/export-review` | Read-only. The evidence of `review_id` as `csv` (default) or `html`. Accounts you may not edit are left out. Agents cannot start, decide or finish a review |
 | `role-right-sizer/check-access` | Read-only. For `user_id` and a `screen` or a `route` (and `method` for routes): `verdict`, `status`, the refusing `capability`, `roles_with`, `failed_checks` and the `fixes`. A REST write is checked and stopped, so nothing is saved |
-| `role-right-sizer/give-access` | Not destructive, so the REST API runs it with `POST`. Gives `user_id` one `capability`, or one more `role`. Returns the logged change; `undo-change` takes it away. Refused (400) for your own account, a capability or role you may not give, the exclude list and people on a trial |
-| `role-right-sizer/start-trial` | Destructive. Gives `user_id` their recommended smaller role for `days` (default 14) and returns the trial. Refused (400) for your own account, the last administrator, the exclude list and accounts that are not in use |
-| `role-right-sizer/restore-trial` | Destructive. Gives the person their old role back and closes the trial |
-| `role-right-sizer/extend-trial` | Adds `days` to a trial, counted from now when its time is up |
-| `role-right-sizer/keep-trial` | Makes the smaller role permanent. The change stays in the log. Refused (400) for a trial that is over. Agents cannot decide a trial any other way |
-
-When [Axle Agent Approvals](https://github.com/aryanjasala/axle-agent-approvals) holds an agent's call to `apply-recommendation`, `undo-change`, `give-access`, `start-trial` or `restore-trial`, Role Right-Sizer fills in its preview through `axle_agent_approvals_dry_run`: who moves from which role to which, the capabilities lost, or what an undo puts back. Nothing changes while the preview is built.
-
-Version 1.0.0 of that plugin, called Agent Governance, uses `agent_governance_dry_run`, which works the same. A preview already made under one name is passed through by the other.
 
 ## WP-CLI
 
@@ -294,10 +283,10 @@ wp role-right-sizer review revoke-keys <review-id> <user> [--what=passwords|sess
 wp role-right-sizer review finish <review-id> [--yes]
 wp role-right-sizer review discard <review-id> [--yes]
 wp role-right-sizer review export <review-id> [--format=csv|html] [--file=<path>]
+wp role-right-sizer impact <role> <capability> [--format=table|csv|json|yaml]
 wp role-right-sizer alerts list [--all] [--format=...]
 wp role-right-sizer alerts dismiss <alert>
 wp role-right-sizer alerts put-back <alert> [--yes]
-wp role-right-sizer impact <role> <capability> [--format=table|csv|json|yaml]
 wp role-right-sizer access check <user> (--screen=<screen> | --route=<route> [--method=<method>]) [--format=text|json]
 wp role-right-sizer access fix <user> (--cap=<capability> | --role=<role>) [--dry-run] [--yes]
 ```
