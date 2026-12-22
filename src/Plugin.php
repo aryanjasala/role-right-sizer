@@ -311,7 +311,7 @@ final class Plugin {
 			new NetworkScreen( $this->store ),
 			new SiteHealth( $this->settings, $this->report, $this->trials, $this->reviews, $this->alerts ),
 			new Privacy( $this->store, $this->changes, $this->trials, $this->reviews ),
-			new Abilities( $this->settings, $this->store, $this->recommender, $this->report, $this->changes, $this->applier, $this->trials, $this->reviews ),
+			new Abilities( $this->settings, $this->store, $this->recommender, $this->report, $this->changes, $this->trials, $this->reviews ),
 		);
 
 		foreach ( $services as $service ) {
