@@ -116,6 +116,13 @@ final class ReviewsTab {
 				}
 				$changed = 0;
 				$failed  = 0;
+				if ( 'finished' !== $result['status'] ) {
+					$args['rrs_done']  = 'review_partial';
+					$args['rrs_count'] = Reviews::pending_count( $result );
+					$args['review']    = $id;
+
+					return $args;
+				}
 				foreach ( $result['entries'] as $entry ) {
 					$status   = (string) ( $entry['result']['status'] ?? '' );
 					$changed += 'applied' === $status ? 1 : 0;
@@ -717,6 +724,19 @@ final class ReviewsTab {
 		?>
 		<section class="axle-card rrs-finish">
 			<h2 class="axle-card__title"><?php esc_html_e( 'Finish the review', 'role-right-sizer' ); ?></h2>
+			<?php if ( ! empty( $review['applying'] ) ) : ?>
+				<p>
+					<?php
+					echo esc_html(
+						sprintf(
+							/* translators: %s: number of accounts. */
+							_n( 'Finishing has started and %s account is still waiting. Finish again to carry on where it stopped. Nothing is applied twice.', 'Finishing has started and %s accounts are still waiting. Finish again to carry on where it stopped. Nothing is applied twice.', Reviews::pending_count( $review ), 'role-right-sizer' ),
+							number_format_i18n( Reviews::pending_count( $review ) )
+						)
+					);
+					?>
+				</p>
+			<?php endif; ?>
 			<?php if ( $left ) : ?>
 				<p>
 					<?php

@@ -317,6 +317,26 @@ final class Trials implements Service {
 			return $trial;
 		}
 
+		$user = get_userdata( (int) $trial['user_id'] );
+		if ( $user instanceof \WP_User ) {
+			$now  = array_values( array_map( 'strval', Temporary::permanent_roles( $user ) ) );
+			$then = array_values( array_map( 'strval', (array) $trial['after'] ) );
+			sort( $now );
+			sort( $then );
+
+			if ( $now !== $then ) {
+				return new \WP_Error(
+					'role_right_sizer_roles_changed',
+					sprintf(
+						/* translators: 1: roles the trial gave, 2: roles the person has now. */
+						__( 'The role changed since the trial started, so it was not restored. The trial gave %1$s and they have %2$s now. Change the role by hand, or keep the trial.', 'role-right-sizer' ),
+						$this->roles_text( (array) $trial['after'] ),
+						$this->roles_text( Temporary::permanent_roles( $user ) )
+					)
+				);
+			}
+		}
+
 		$result = $this->applier->undo( (int) $trial['change_id'] );
 		if ( is_wp_error( $result ) && 'role_right_sizer_undone' !== $result->get_error_code() ) {
 			return $result;

@@ -46,11 +46,37 @@ final class Access {
 	/**
 	 * Whether the current user may change an account's role.
 	 *
+	 * Core maps `promote_user` to the global `promote_users` capability, so the
+	 * account itself is checked with `edit_user` as well, the same test that
+	 * decides whether they may see it.
+	 *
 	 * @param int $user_id The account.
 	 * @return bool
 	 */
 	public static function can_manage_user( int $user_id ): bool {
-		return ! get_current_user_id() || current_user_can( 'promote_user', $user_id );
+		return ! get_current_user_id() || ( current_user_can( 'edit_user', $user_id ) && current_user_can( 'promote_user', $user_id ) );
+	}
+
+	/**
+	 * Whether the current user may take a capability away from a role, or give it back.
+	 *
+	 * They need to hold the capability themselves, or `manage_options`. WP-CLI and cron may.
+	 *
+	 * @param string $role Role name.
+	 * @param string $cap  Capability.
+	 * @return bool
+	 */
+	public static function can_edit_role_cap( string $role, string $cap ): bool {
+		$allowed = ! get_current_user_id() || current_user_can( 'manage_options' ) || current_user_can( $cap );
+
+		/**
+		 * Filters whether the current user may remove a capability from a role, or put it back with Undo.
+		 *
+		 * @param bool   $allowed Default true for people who hold the capability or `manage_options`, and for WP-CLI.
+		 * @param string $role    Role name.
+		 * @param string $cap     Capability.
+		 */
+		return (bool) apply_filters( 'role_right_sizer_can_edit_role_cap', $allowed, $role, $cap );
 	}
 
 	/**

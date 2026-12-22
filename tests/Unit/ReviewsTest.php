@@ -120,6 +120,70 @@ final class ReviewsTest extends PluginTestCase {
 		$this->assertNotEmpty( $this->mails );
 	}
 
+	public function test_entries_live_in_chunks_of_their_own_and_a_decision_writes_one_chunk(): void {
+		Filters\expectApplied( 'role_right_sizer_review_chunk_size' )->andReturn( 25 );
+		for ( $id = 10; $id < 70; $id++ ) {
+			$this->add_user( $id, array( 'subscriber' ) );
+		}
+		$reviews = $this->reviews();
+		$review  = $reviews->start();
+
+		$this->assertSame( array(), $this->options[ Reviews::OPTION ]['items'][0]['entries'] );
+		$this->assertCount( 25, $this->options['role_right_sizer_review_1_0'] );
+		$this->assertCount( 25, $this->options['role_right_sizer_review_1_1'] );
+		$this->assertCount( 13, $this->options['role_right_sizer_review_1_2'] );
+		$this->assertSame( 63, count( $reviews->get( $review['id'] )['entries'] ) );
+		$this->assertSame( array_keys( $review['entries'] ), array_keys( $reviews->get( $review['id'] )['entries'] ) );
+
+		$written = array();
+		Functions\when( 'update_option' )->alias(
+			function ( $name, $value ) use ( &$written ) {
+				$written[]              = $name;
+				$this->options[ $name ] = $value;
+				return true;
+			}
+		);
+		$reviews->decide( $review['id'], 60, 'keep' );
+
+		$this->assertSame( array( 'role_right_sizer_review_1_2' ), $written );
+		$this->assertSame( 'keep', $reviews->get( $review['id'] )['entries'][60]['decision'] );
+		$this->assertSame( '', $reviews->get( $review['id'] )['entries'][10]['decision'] );
+	}
+
+	public function test_a_review_stored_inside_the_list_by_an_older_version_still_works_and_moves_on_first_save(): void {
+		$entry                            = array( 'user_id' => 5, 'login' => 'pat', 'roles' => array( 'administrator' ) );
+		$this->options[ Reviews::OPTION ] = array(
+			'next'  => 2,
+			'items' => array(
+				array(
+					'id'      => 1,
+					'name'    => 'Old',
+					'status'  => 'open',
+					'entries' => array( 5 => $entry ),
+				),
+			),
+		);
+		$reviews = $this->reviews();
+
+		$this->assertSame( 'pat', $reviews->get( 1 )['entries'][5]['login'] );
+		$this->assertSame( 'keep', $reviews->decide( 1, 5, 'keep' )['decision'] );
+
+		$this->assertSame( array(), $this->options[ Reviews::OPTION ]['items'][0]['entries'] );
+		$this->assertSame( 'keep', $this->options['role_right_sizer_review_1_0'][5]['decision'] );
+		$this->assertSame( 'keep', $reviews->get( 1 )['entries'][5]['decision'] );
+	}
+
+	public function test_discarding_removes_the_stored_entries(): void {
+		$reviews = $this->reviews();
+		$review  = $reviews->start();
+		$this->assertArrayHasKey( 'role_right_sizer_review_1_i', $this->options );
+
+		$reviews->discard( $review['id'] );
+
+		$this->assertArrayNotHasKey( 'role_right_sizer_review_1_i', $this->options );
+		$this->assertArrayNotHasKey( 'role_right_sizer_review_1_0', $this->options );
+	}
+
 	public function test_only_one_review_is_open_and_the_due_date_must_be_ahead(): void {
 		$reviews = $this->reviews();
 		$this->assertSame( 'role_right_sizer_review_due', $reviews->start( '', time() - 10 )->get_error_code() );
@@ -223,6 +287,30 @@ final class ReviewsTest extends PluginTestCase {
 		$this->assertCount( 2, $this->changes->batch( $done['batch'] ) );
 		$this->assertSame( 'role_right_sizer_review_closed', $reviews->finish( $review['id'] )->get_error_code() );
 		$this->assertSame( 'role_right_sizer_review_closed', $reviews->decide( $review['id'], 5, 'keep' )->get_error_code() );
+	}
+
+	public function test_finishing_in_parts_resumes_and_applies_nothing_twice(): void {
+		$reviews = $this->reviews();
+		$review  = $reviews->start();
+		$reviews->decide( $review['id'], 1, 'keep' );
+		$reviews->decide( $review['id'], 5, 'reduce', 'editor' );
+		$reviews->decide( $review['id'], 6, 'remove' );
+
+		$part = $reviews->finish( $review['id'], 1 );
+
+		$this->assertSame( 'open', $part['status'] );
+		$this->assertTrue( $part['applying'] );
+		$this->assertSame( 2, \AryanX\Axle\RoleRightSizer\Reviews::pending_count( $reviews->get( $review['id'] ) ) );
+		$this->assertSame( 'role_right_sizer_review_closed', $reviews->decide( $review['id'], 5, 'keep' )->get_error_code() );
+		$this->assertSame( 'role_right_sizer_review_applying', $reviews->discard( $review['id'] )->get_error_code() );
+
+		$reviews->finish( $review['id'], 1 );
+		$done = $reviews->finish( $review['id'] );
+
+		$this->assertSame( 'finished', $done['status'] );
+		$this->assertCount( 2, $this->changes->all() );
+		$this->assertSame( array( 'editor' ), $this->users[5]->roles );
+		$this->assertSame( array(), $this->users[6]->roles );
 	}
 
 	public function test_a_decision_that_cannot_be_applied_is_recorded_with_the_reason_and_does_not_stop_the_rest(): void {
