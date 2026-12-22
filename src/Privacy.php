@@ -177,9 +177,11 @@ final class Privacy implements Service {
 								? $change['role'] . ': -' . $change['cap']
 								: ( 'fix_cap' === $change['kind']
 									? '+' . $change['cap']
+									: ( 'revoke_cap' === $change['kind']
+									? '-' . $change['cap']
 									: ( 'revoke_keys' === $change['kind']
 										? __( 'Application passwords and sessions revoked', 'role-right-sizer' )
-										: implode( ', ', (array) $change['before'] ) . ' > ' . implode( ', ', (array) $change['after'] ) ) ),
+										: implode( ', ', (array) $change['before'] ) . ' > ' . implode( ', ', (array) $change['after'] ) ) ) ),
 						),
 					),
 				);

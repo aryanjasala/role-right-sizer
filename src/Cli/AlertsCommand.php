@@ -82,7 +82,7 @@ final class AlertsCommand {
 	}
 
 	/**
-	 * Takes a new administrator role away and gives back the roles the account had.
+	 * Takes a new administrator role away and gives back the roles the account had, or takes a capability given to the account away.
 	 *
 	 * ## OPTIONS
 	 *
@@ -98,7 +98,7 @@ final class AlertsCommand {
 	 * @param array $assoc_args Named arguments.
 	 */
 	public function put_back( array $args, array $assoc_args ): void {
-		\WP_CLI::confirm( 'Take the administrator role away from this account?', $assoc_args );
+		\WP_CLI::confirm( 'Take this access away from the account?', $assoc_args );
 		$change = $this->alerts->put_back( (int) $args[0] );
 		if ( is_wp_error( $change ) ) {
 			\WP_CLI::error( $change->get_error_message() );

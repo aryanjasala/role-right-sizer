@@ -1216,7 +1216,7 @@ final class Screen implements Service {
 		?>
 		<section class="axle-card rrs-alerts">
 			<h2 class="axle-card__title"><?php esc_html_e( 'Access that grew outside Role Right-Sizer', 'role-right-sizer' ); ?> <span class="count">(<?php echo esc_html( number_format_i18n( count( $open ) ) ); ?>)</span></h2>
-			<p class="axle-muted"><?php esc_html_e( 'Someone became an administrator, an account was given a capability, or a role gained one, and Role Right-Sizer did not do it. Put a new administrator back or dismiss the alert once you have looked.', 'role-right-sizer' ); ?></p>
+			<p class="axle-muted"><?php esc_html_e( 'Someone became an administrator, an account was given a capability, or a role gained one, and Role Right-Sizer did not do it. Put a new administrator or a capability given to an account back, or dismiss the alert once you have looked.', 'role-right-sizer' ); ?></p>
 			<ul class="rrs-alert-list">
 				<?php foreach ( $open as $event ) : ?>
 					<li>
@@ -1229,13 +1229,15 @@ final class Screen implements Service {
 						</span>
 						<div class="axle-actions">
 							<?php
-							if ( 'admin_gained' === $event['type'] ) {
+							if ( Alerts::can_put_back( $event ) ) {
 								self::print_action(
 									'alert_put_back',
 									__( 'Put back', 'role-right-sizer' ),
 									array( 'alert' => $event['id'] ),
 									array(
-										'confirm'       => __( 'This takes the administrator role away from the account and gives back the role it had. The change goes in the log, where Undo reverses it.', 'role-right-sizer' ),
+										'confirm'       => 'admin_gained' === $event['type']
+											? __( 'This takes the administrator role away from the account and gives back the role it had. The change goes in the log, where Undo reverses it.', 'role-right-sizer' )
+											: __( 'This takes the capability away from the account again. The change goes in the log, where Undo reverses it.', 'role-right-sizer' ),
 										'confirm_label' => __( 'Put back', 'role-right-sizer' ),
 									)
 								);
@@ -1381,6 +1383,8 @@ final class Screen implements Service {
 										</del>
 									<?php elseif ( 'fix_cap' === $change['kind'] ) : ?>
 										<ins><span class="screen-reader-text"><?php esc_html_e( 'Added:', 'role-right-sizer' ); ?></span> <?php echo esc_html( (string) $change['cap'] ); ?></ins>
+									<?php elseif ( 'revoke_cap' === $change['kind'] ) : ?>
+										<del><span class="screen-reader-text"><?php esc_html_e( 'Removed:', 'role-right-sizer' ); ?></span> <?php echo esc_html( (string) $change['cap'] ); ?></del>
 									<?php else : ?>
 										<del><span class="screen-reader-text"><?php esc_html_e( 'Before:', 'role-right-sizer' ); ?></span> <?php echo esc_html( self::roles_label( (array) $change['before'] ) ); ?></del>
 										<ins><span class="screen-reader-text"><?php esc_html_e( 'After:', 'role-right-sizer' ); ?></span> <?php echo esc_html( self::roles_label( (array) $change['after'] ) ); ?></ins>
@@ -1405,11 +1409,14 @@ final class Screen implements Service {
 										'confirm'       => 'fix_cap' === $change['kind']
 											/* translators: %s: capability. */
 											? sprintf( __( 'This takes %s away from this person again. The change stays in the log as undone.', 'role-right-sizer' ), (string) $change['cap'] )
+											: ( 'revoke_cap' === $change['kind']
+											/* translators: %s: capability. */
+											? sprintf( __( 'This gives %s back to this person. The change stays in the log as undone.', 'role-right-sizer' ), (string) $change['cap'] )
 											: ( 'unused_cap' === $change['kind']
 											/* translators: 1: capability, 2: role. */
 											? sprintf( __( 'This gives %1$s back to the %2$s role, for everyone with the role.', 'role-right-sizer' ), (string) $change['cap'], self::role_label( (string) $change['role'] ) )
 											/* translators: 1: roles they have now, 2: roles they get back. */
-											: sprintf( __( 'This changes the role from %1$s back to %2$s, and gives back the capabilities listed. The change stays in the log as undone.', 'role-right-sizer' ), self::roles_label( (array) $change['after'] ), self::roles_label( (array) $change['before'] ) ) ),
+											: sprintf( __( 'This changes the role from %1$s back to %2$s, and gives back the capabilities listed. The change stays in the log as undone.', 'role-right-sizer' ), self::roles_label( (array) $change['after'] ), self::roles_label( (array) $change['before'] ) ) ) ),
 										'confirm_label' => __( 'Undo this change', 'role-right-sizer' ),
 									)
 								);
@@ -1764,7 +1771,7 @@ final class Screen implements Service {
 				$message = __( 'Dismissed. The alert stays in the list below for 90 days.', 'role-right-sizer' );
 				break;
 			case 'alert_put_back':
-				$message = __( 'The new administrator role is taken away. The change is in the log, where Undo gives it back.', 'role-right-sizer' );
+				$message = __( 'The access is taken away. The change is in the log, where Undo gives it back.', 'role-right-sizer' );
 				break;
 			case 'review_partial':
 				/* translators: %s: number of accounts. */
