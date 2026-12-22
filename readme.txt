@@ -52,7 +52,7 @@ It is cheap enough for busy sites: everything is collected in memory and written
 * Changes go through core's own role functions, so other plugins see them.
 * "Reduce to" in an access review lists only roles that give fewer capabilities, all of them ones the person already has.
 * A role that Axle Elevate lends for an hour does not count as an administrator, and what the person does with it never makes their normal role look too small.
-* An email, a Site Health note and a card on the Changes tab when someone becomes an administrator, an account is given a capability or a role gains one outside Role Right-Sizer, with who did it. A new administrator can be put back in one click. Plugin activations and updates, Axle Elevate and Role Right-Sizer's own changes are left out.
+* An email, a Site Health note and a card on the Changes tab when someone becomes an administrator, an account is given a capability or a role gains one outside Role Right-Sizer, with who did it. A new administrator, or a capability given to one account, can be put back in one click. Plugin activations and updates, Axle Elevate and Role Right-Sizer's own changes are left out.
 * Before you remove a capability from a role, the confirmation step lists the people who have the role, when each last used it, and who would really lose it.
 * "Why can't they?" only works for people you may edit, only on this site's admin screens and REST routes, never signs in as the person, and stops a REST write after its permission check so nothing is saved. A fix only gives what you could give yourself.
 
