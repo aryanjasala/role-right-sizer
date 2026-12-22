@@ -46,6 +46,16 @@ if ( ! class_exists( 'WP_User' ) ) {
 			$this->calls[] = array( 'add_role', $role );
 			$this->roles[] = $role;
 		}
+
+		public function add_cap( $cap, $grant = true ) {
+			$this->calls[]       = array( 'add_cap', $cap, $grant );
+			$this->caps[ $cap ] = (bool) $grant;
+		}
+
+		public function remove_cap( $cap ) {
+			$this->calls[] = array( 'remove_cap', $cap );
+			unset( $this->caps[ $cap ] );
+		}
 	}
 }
 

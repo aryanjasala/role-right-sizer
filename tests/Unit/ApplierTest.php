@@ -165,6 +165,31 @@ final class ApplierTest extends PluginTestCase {
 		$this->assertFalse( $this->roles['shop_editor']->has_cap( 'view_shop_reports' ) );
 	}
 
+	public function test_undoing_a_given_capability_puts_an_earlier_deny_back(): void {
+		$this->add_user( 7, array( 'subscriber' ) );
+		$this->users[7]->caps = array( 'subscriber' => true, 'upload_files' => false );
+		$applier              = $this->applier();
+
+		$change = $applier->apply_fix( 7, 'cap', 'upload_files' );
+		$this->assertFalse( $change['cap_before'] );
+		$this->assertTrue( $this->users[7]->caps['upload_files'] );
+
+		$applier->undo( $change['id'] );
+		$this->assertArrayHasKey( 'upload_files', $this->users[7]->caps );
+		$this->assertFalse( $this->users[7]->caps['upload_files'] );
+	}
+
+	public function test_undoing_a_given_capability_with_no_earlier_entry_removes_it(): void {
+		$this->add_user( 7, array( 'subscriber' ) );
+		$applier = $this->applier();
+
+		$change = $applier->apply_fix( 7, 'cap', 'upload_files' );
+		$this->assertArrayNotHasKey( 'cap_before', $change );
+
+		$applier->undo( $change['id'] );
+		$this->assertArrayNotHasKey( 'upload_files', $this->users[7]->caps );
+	}
+
 	public function test_you_cannot_change_yourself(): void {
 		$this->current_user = 5;
 
