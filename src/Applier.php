@@ -85,7 +85,7 @@ final class Applier {
 			return new \WP_Error( 'role_right_sizer_last_admin', __( 'This is the last administrator, so the role stays.', 'role-right-sizer' ) );
 		}
 
-		if ( $current && ! current_user_can( 'promote_user', $user->ID ) ) {
+		if ( ! Access::can_manage_user( $user->ID ) ) {
 			return new \WP_Error( 'role_right_sizer_forbidden', __( 'Sorry, you are not allowed to change this user\'s role.', 'role-right-sizer' ) );
 		}
 
@@ -241,7 +241,7 @@ final class Applier {
 		if ( in_array( $this->recommender->skip_reason( $user ), array( 'excluded', 'excluded_role', 'super_admin' ), true ) ) {
 			return new \WP_Error( 'role_right_sizer_excluded', __( 'This user is on the exclude list.', 'role-right-sizer' ) );
 		}
-		if ( $current && ! current_user_can( 'promote_user', $user->ID ) ) {
+		if ( ! Access::can_manage_user( $user->ID ) ) {
 			return new \WP_Error( 'role_right_sizer_forbidden', __( 'Sorry, you are not allowed to change this user\'s role.', 'role-right-sizer' ) );
 		}
 		if ( (int) get_user_option( Trials::FLAG, $user->ID ) ) {
@@ -372,6 +372,9 @@ final class Applier {
 		if ( in_array( $role, $this->settings->excluded_roles(), true ) ) {
 			return new \WP_Error( 'role_right_sizer_excluded', __( 'This role is on the exclude list.', 'role-right-sizer' ) );
 		}
+		if ( ! Access::can_edit_role_cap( $role, $cap ) ) {
+			return new \WP_Error( 'role_right_sizer_forbidden_cap', __( 'You can only change a role\'s capability that you hold yourself.', 'role-right-sizer' ) );
+		}
 
 		$change = array(
 			'batch' => $batch,
@@ -454,7 +457,7 @@ final class Applier {
 				return new \WP_Error( 'role_right_sizer_gone', __( 'That user no longer exists.', 'role-right-sizer' ) );
 			}
 			$current = get_current_user_id();
-			if ( $current && ( $current === $user->ID || ! current_user_can( 'promote_user', $user->ID ) ) ) {
+			if ( ( $current && $current === $user->ID ) || ! Access::can_manage_user( $user->ID ) ) {
 				return new \WP_Error( 'role_right_sizer_forbidden', __( 'Sorry, you are not allowed to change this user\'s role.', 'role-right-sizer' ) );
 			}
 			$user->remove_cap( (string) $change['cap'] );
@@ -463,6 +466,9 @@ final class Applier {
 			if ( ! $role ) {
 				return new \WP_Error( 'role_right_sizer_gone', __( 'That role no longer exists.', 'role-right-sizer' ) );
 			}
+			if ( ! Access::can_edit_role_cap( (string) $change['role'], (string) $change['cap'] ) ) {
+				return new \WP_Error( 'role_right_sizer_forbidden_cap', __( 'You can only change a role\'s capability that you hold yourself.', 'role-right-sizer' ) );
+			}
 			$role->add_cap( (string) $change['cap'], true );
 		} else {
 			$user = get_userdata( (int) $change['user_id'] );
@@ -470,11 +476,15 @@ final class Applier {
 				return new \WP_Error( 'role_right_sizer_gone', __( 'That user no longer exists.', 'role-right-sizer' ) );
 			}
 			$current = get_current_user_id();
-			if ( $current && ( $current === $user->ID || ! current_user_can( 'promote_user', $user->ID ) ) ) {
+			if ( ( $current && $current === $user->ID ) || ! Access::can_manage_user( $user->ID ) ) {
 				return new \WP_Error( 'role_right_sizer_forbidden', __( 'Sorry, you are not allowed to change this user\'s role.', 'role-right-sizer' ) );
 			}
 
 			$before = array_values( array_map( 'strval', (array) $change['before'] ) );
+			if ( $current && ! self::may_give_back( $before ) ) {
+				return new \WP_Error( 'role_right_sizer_fix_role', __( 'You are not allowed to give back one of the roles this change took away.', 'role-right-sizer' ) );
+			}
+
 			$this->assign( $user, $before[0] ?? '' );
 			foreach ( array_slice( $before, 1 ) as $role ) {
 				$user->add_role( $role );
@@ -527,6 +537,28 @@ final class Applier {
 			'undone' => $undone,
 			'errors' => $errors,
 		);
+	}
+
+	/**
+	 * Whether the current user may hand out every one of these roles again.
+	 *
+	 * A person who holds every capability of a role may give it. So may someone who can manage
+	 * options, for the roles WordPress lets them assign: a site can switch a capability off for
+	 * everyone (file editing, for one), and an administrator still gives back the administrator role.
+	 *
+	 * @param string[] $roles Role names.
+	 * @return bool
+	 */
+	private static function may_give_back( array $roles ): bool {
+		$allowed = Prober::editable_roles();
+		if ( current_user_can( 'manage_options' ) ) {
+			if ( ! function_exists( 'get_editable_roles' ) ) {
+				require_once ABSPATH . 'wp-admin/includes/user.php';
+			}
+			$allowed = array_merge( $allowed, array_map( 'strval', array_keys( get_editable_roles() ) ) );
+		}
+
+		return ! array_diff( $roles, $allowed );
 	}
 
 	/**

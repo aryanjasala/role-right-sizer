@@ -108,8 +108,9 @@ The report is built 100 users at a time. A build runs up to 20 batches in the re
 
 | Hook | Type | Use |
 | --- | --- | --- |
-| `role_right_sizer_capability` | filter | `( string $capability )`. Who may open the screen, the CSV and the abilities. Default `promote_users`. Details about one account also need `edit_user` for that account, and changing it needs `promote_user` |
+| `role_right_sizer_capability` | filter | `( string $capability )`. Who may open the screen, the CSV and the abilities. Default `promote_users`. Details about one account also need `edit_user` for that account, and changing it needs `edit_user` and `promote_user` for that account |
 | `role_right_sizer_can_view_user` | filter | `( bool $allowed, int $user_id )`. Whether the current user may see capabilities, usage, changes and trials of an account. Default whether they may edit it. WP-CLI always may |
+| `role_right_sizer_can_edit_role_cap` | filter | `( bool $allowed, string $role, string $cap )`. Whether the current user may remove a capability from a role, or put it back with Undo. Default: they hold the capability or `manage_options`. WP-CLI always may |
 | `role_right_sizer_hook_capability_map` | filter | `( array $map )`. Hook name => capability, list of capabilities, or a callable that gets the hook's arguments and returns capabilities. Read on `init` |
 | `role_right_sizer_screen_capability` | filter | `( string $cap, WP_Screen\|null $screen )`. The capability an admin screen visit counts as. `''` records nothing |
 | `role_right_sizer_ignored_capabilities` | filter | `( string[] $caps )`. Never counted as used, lost or unused. Default `exist` and `level_0` to `level_10` |
