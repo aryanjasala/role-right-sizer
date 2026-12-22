@@ -464,7 +464,7 @@ test.describe( 'Role Right-Sizer', () => {
 		expect( JSON.parse( wp( 'role-right-sizer', 'changes', '--format=json' ) ) ).toEqual( [] );
 	} );
 
-	test( 'abilities: an agent reads the recommendations and a user\'s usage, applies one and undoes it', async ( { browser, rest } ) => {
+	test( 'abilities: an agent reads the recommendations and a user\'s usage, and nothing can change a role', async ( { browser, rest } ) => {
 		test.skip( 'yes' !== wpEval( "echo function_exists( 'wp_register_ability' ) ? 'yes' : 'no';" ), 'The Abilities API needs WordPress 6.9.' );
 		await patWorksLikeAnEditor( browser );
 		trackingStarted( 40 );
@@ -473,20 +473,13 @@ test.describe( 'Role Right-Sizer', () => {
 		const listed = await rest( 'GET', '/wp-abilities/v1/abilities?category=role-right-sizer' );
 		expect( listed.status ).toBe( 200 );
 		expect( listed.body.map( ( ability ) => ability.name ).sort() ).toEqual( [
-			'role-right-sizer/apply-recommendation',
 			'role-right-sizer/check-access',
 			'role-right-sizer/export-review',
-			'role-right-sizer/extend-trial',
 			'role-right-sizer/get-changes',
 			'role-right-sizer/get-recommendations',
 			'role-right-sizer/get-user-usage',
-			'role-right-sizer/give-access',
-			'role-right-sizer/keep-trial',
 			'role-right-sizer/list-reviews',
 			'role-right-sizer/list-trials',
-			'role-right-sizer/restore-trial',
-			'role-right-sizer/start-trial',
-			'role-right-sizer/undo-change',
 		] );
 		// MCP clients only list abilities marked public.
 		expect( json( "array_values( array_filter( array_map( function ( $ability ) { $meta = $ability->get_meta(); return ( ! empty( $meta['public'] ) && ! empty( $meta['mcp']['public'] ) ) ? '' : $ability->get_name(); }, wp_get_abilities() ), function ( $name ) { return 0 === strpos( $name, 'role-right-sizer/' ); } ) )" ) ).toEqual( [] );
@@ -501,35 +494,14 @@ test.describe( 'Role Right-Sizer', () => {
 		expect( used.body.capabilities.map( ( cap ) => cap.name ) ).toContain( 'publish_posts' );
 		expect( used.body.recommendation ).toMatchObject( { proposed: 'editor' } );
 
-		const self = await rest( 'POST', path( 'apply-recommendation' ), { input: { user_id: 1 } } );
-		expect( self.status ).toBe( 400 );
-
-		const applied = await rest( 'POST', path( 'apply-recommendation' ), { input: { user_id: userId( 'pat' ) } } );
-		expect( applied.status ).toBe( 200 );
-		expect( applied.body.changes[ 0 ] ).toMatchObject( { kind: 'downgrade', before: [ 'administrator' ], after: [ 'editor' ] } );
-		expect( roles( 'pat' ) ).toBe( 'editor' );
-
-		const undone = await rest( 'POST', path( 'undo-change' ), { input: { change_id: applied.body.changes[ 0 ].id } } );
-		expect( undone.status ).toBe( 200 );
+		// Every ability only reads. A call to one that used to change a role finds nothing.
+		for ( const gone of [ 'apply-recommendation', 'undo-change', 'give-access', 'start-trial' ] ) {
+			expect( ( await rest( 'POST', path( gone ), { input: { user_id: userId( 'pat' ) } } ) ).status ).toBe( 404 );
+		}
 		expect( roles( 'pat' ) ).toBe( 'administrator' );
-		expect( ( await rest( 'POST', path( 'undo-change' ), { input: { change_id: applied.body.changes[ 0 ].id } } ) ).status ).toBe( 400 );
 
 		// Ability runs are recorded per user.
-		expect( Object.keys( json( "get_user_option( 'role_right_sizer_abilities', 1 )" ) ) ).toEqual( expect.arrayContaining( [ 'role-right-sizer/get-recommendations', 'role-right-sizer/apply-recommendation' ] ) );
-	} );
-
-	test( 'Axle Agent Approvals, and Agent Governance 1.0.0 by its old filter name, get a preview of a held call', () => {
-		test.skip( 'yes' !== wpEval( "echo function_exists( 'wp_register_ability' ) ? 'yes' : 'no';" ), 'The Abilities API needs WordPress 6.9.' );
-		const call = "array( 'source' => 'ability', 'target' => 'role-right-sizer/apply-recommendation', 'method' => 'POST', 'kind' => 'destructive', 'input' => array( 'role' => 'administrator', 'capability' => 'manage_options' ) )";
-
-		const previews = [ 'axle_agent_approvals_dry_run', 'agent_governance_dry_run' ].map( ( filter ) => json( `apply_filters( '${ filter }', null, ${ call } )` ) );
-		expect( previews[ 0 ].summary ).toContain( 'never removed from the administrator role' );
-		expect( previews[ 1 ] ).toEqual( previews[ 0 ] );
-
-		// Run through both names one after the other, the first preview comes back as it is.
-		expect( json( `apply_filters( 'agent_governance_dry_run', array( 'summary' => 'Theirs' ), ${ call } )` ) ).toEqual( { summary: 'Theirs' } );
-		expect( json( `apply_filters( 'agent_governance_dry_run', apply_filters( 'axle_agent_approvals_dry_run', null, ${ call } ), ${ call } )` ) ).toEqual( previews[ 0 ] );
-		expect( wpEval( "echo get_role( 'administrator' )->has_cap( 'manage_options' ) ? 'yes' : 'no';" ) ).toBe( 'yes' );
+		expect( Object.keys( json( "get_user_option( 'role_right_sizer_abilities', 1 )" ) ) ).toEqual( expect.arrayContaining( [ 'role-right-sizer/get-recommendations' ] ) );
 	} );
 
 	test( 'tries the smaller role, records what the person could not do, and gives the old role back', async ( { browser, page } ) => {
@@ -658,29 +630,19 @@ test.describe( 'Role Right-Sizer', () => {
 		wp( 'role-right-sizer', 'settings', '--trial-end-action=ask' );
 	} );
 
-	test( 'abilities: an agent starts, lists, extends, restores and cannot keep a closed trial', async ( { browser, rest } ) => {
+	test( 'abilities: an agent lists trials and reads the change log of one', async ( { browser, rest } ) => {
 		test.skip( 'yes' !== wpEval( "echo function_exists( 'wp_register_ability' ) ? 'yes' : 'no';" ), 'The Abilities API needs WordPress 6.9.' );
 		await patWorksLikeAnEditor( browser );
 		trackingStarted( 40 );
 		const path = ( name ) => `/wp-abilities/v1/abilities/role-right-sizer/${ name }/run`;
 
-		const started = await rest( 'POST', path( 'start-trial' ), { input: { user_id: userId( 'pat' ), days: 5 } } );
-		expect( started.status ).toBe( 200 );
-		expect( started.body.trial ).toMatchObject( { login: 'pat', status: 'active', days_left: 5, before: [ 'administrator' ], during: [ 'editor' ] } );
+		wp( 'role-right-sizer', 'trial', 'start', 'pat', '--days=5' );
 		expect( roles( 'pat' ) ).toBe( 'editor' );
 
 		const open = await rest( 'GET', `${ path( 'list-trials' ) }?input[status]=open` );
 		expect( open.body.trials.map( ( trial ) => trial.login ) ).toEqual( [ 'pat' ] );
 		const changes = await rest( 'GET', path( 'get-changes' ) );
 		expect( changes.body.changes[ 0 ] ).toMatchObject( { kind: 'downgrade', after: [ 'editor' ] } );
-
-		const extended = await rest( 'POST', path( 'extend-trial' ), { input: { trial_id: started.body.trial.id, days: 3 } } );
-		expect( extended.body.trial.days_left ).toBe( 8 );
-		const restored = await rest( 'POST', path( 'restore-trial' ), { input: { trial_id: started.body.trial.id } } );
-		expect( restored.body.trial.status ).toBe( 'restored' );
-		expect( roles( 'pat' ) ).toBe( 'administrator' );
-		expect( ( await rest( 'POST', path( 'keep-trial' ), { input: { trial_id: started.body.trial.id } } ) ).status ).toBe( 400 );
-		expect( ( await rest( 'POST', path( 'start-trial' ), { input: { user_id: 1 } } ) ).status ).toBe( 400 );
 	} );
 
 	test( 'an access review: decide per person, save progress, finish through the change log, undo, export the evidence', async ( { browser, page, request } ) => {
