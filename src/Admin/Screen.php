@@ -10,7 +10,9 @@ namespace AryanX\Axle\RoleRightSizer\Admin;
 use AryanX\Axle\RoleRightSizer\Access;
 use AryanX\Axle\RoleRightSizer\Applier;
 use AryanX\Axle\RoleRightSizer\CapabilityOwners;
+use AryanX\Axle\RoleRightSizer\Alerts;
 use AryanX\Axle\RoleRightSizer\Changes;
+use AryanX\Axle\RoleRightSizer\Impact;
 use AryanX\Axle\RoleRightSizer\Recommender;
 use AryanX\Axle\RoleRightSizer\Report;
 use AryanX\Axle\RoleRightSizer\Reviews;
@@ -95,6 +97,20 @@ final class Screen implements Service {
 	private CheckScreen $check;
 
 	/**
+	 * Access that grew outside the plugin.
+	 *
+	 * @var Alerts
+	 */
+	private Alerts $alerts;
+
+	/**
+	 * Who would lose a capability a role gives up.
+	 *
+	 * @var Impact
+	 */
+	private Impact $impact;
+
+	/**
 	 * Sets up the screen.
 	 *
 	 * @param Settings    $settings    Settings and limits.
@@ -106,9 +122,13 @@ final class Screen implements Service {
 	 * @param Trials      $trials      Trials of a smaller role.
 	 * @param Reviews     $reviews     Access reviews.
 	 * @param CheckScreen $check       The "Why can't they?" view.
+	 * @param Alerts      $alerts      Access that grew outside the plugin.
+	 * @param Impact      $impact      Who would lose a capability a role gives up.
 	 */
-	public function __construct( Settings $settings, Store $store, Recommender $recommender, Report $report, Changes $changes, Applier $applier, Trials $trials, Reviews $reviews, CheckScreen $check ) {
+	public function __construct( Settings $settings, Store $store, Recommender $recommender, Report $report, Changes $changes, Applier $applier, Trials $trials, Reviews $reviews, CheckScreen $check, Alerts $alerts, Impact $impact ) {
 		$this->check       = $check;
+		$this->alerts      = $alerts;
+		$this->impact      = $impact;
 		$this->trials      = $trials;
 		$this->reviews     = $reviews;
 		$this->settings    = $settings;
@@ -1075,6 +1095,7 @@ final class Screen implements Service {
 				'after'   => '',
 				'lost'    => isset( $parts[1] ) ? array( $parts[1] ) : array(),
 				'owner'   => isset( $known[ $pair ] ) ? self::owner_label( CapabilityOwners::normalize( $known[ $pair ]['owner'] ?? null ) ) : '',
+				'impact'  => '' === $problem && isset( $parts[1] ) ? $this->impact->for_role_cap( $parts[0], $parts[1] ) : null,
 				'problem' => $problem,
 			);
 			$trialled = false;
@@ -1128,6 +1149,11 @@ final class Screen implements Service {
 											<code><?php echo esc_html( (string) $cap ); ?></code>
 										<?php endforeach; ?>
 									</div>
+									<?php
+									if ( is_array( $item['impact'] ?? null ) ) {
+										$this->render_impact( $item['impact'] );
+									}
+									?>
 								<?php else : ?>
 									<p class="rrs-problem"><?php echo esc_html( $item['problem'] ); ?></p>
 								<?php endif; ?>
@@ -1179,9 +1205,106 @@ final class Screen implements Service {
 	}
 
 	/**
+	 * Prints the access that grew outside the plugin and has not been dealt with.
+	 */
+	private function render_alerts(): void {
+		$open = $this->alerts->open();
+		if ( ! $open ) {
+			return;
+		}
+		?>
+		<section class="axle-card rrs-alerts">
+			<h2 class="axle-card__title"><?php esc_html_e( 'Access that grew outside Role Right-Sizer', 'role-right-sizer' ); ?> <span class="count">(<?php echo esc_html( number_format_i18n( count( $open ) ) ); ?>)</span></h2>
+			<p class="axle-muted"><?php esc_html_e( 'Someone became an administrator, an account was given a capability, or a role gained one, and Role Right-Sizer did not do it. Put a new administrator back or dismiss the alert once you have looked.', 'role-right-sizer' ); ?></p>
+			<ul class="rrs-alert-list">
+				<?php foreach ( $open as $event ) : ?>
+					<li>
+						<strong><?php echo esc_html( Alerts::describe( $event ) ); ?></strong>
+						<span class="axle-muted">
+							<?php
+							/* translators: 1: who did it, 2: when. */
+							echo esc_html( sprintf( __( 'by %1$s, %2$s', 'role-right-sizer' ), Alerts::source_label( $event ), human_time_diff( (int) $event['time'] ) . ' ' . __( 'ago', 'role-right-sizer' ) ) );
+							?>
+						</span>
+						<div class="axle-actions">
+							<?php
+							if ( 'admin_gained' === $event['type'] ) {
+								self::print_action(
+									'alert_put_back',
+									__( 'Put back', 'role-right-sizer' ),
+									array( 'alert' => $event['id'] ),
+									array(
+										'confirm'       => __( 'This takes the administrator role away from the account and gives back the role it had. The change goes in the log, where Undo reverses it.', 'role-right-sizer' ),
+										'confirm_label' => __( 'Put back', 'role-right-sizer' ),
+									)
+								);
+							}
+							self::print_action( 'alert_dismiss', __( 'Dismiss', 'role-right-sizer' ), array( 'alert' => $event['id'] ), array( 'style' => 'link' ) );
+							?>
+						</div>
+					</li>
+				<?php endforeach; ?>
+			</ul>
+		</section>
+		<?php
+	}
+
+	/**
+	 * Prints who would lose a capability if a role gave it up, as a closed disclosure.
+	 *
+	 * @param array $impact From Impact::for_role_cap().
+	 */
+	private function render_impact( array $impact ): void {
+		$lose = (int) $impact['would_lose'];
+		?>
+		<details class="rrs-impact">
+			<summary>
+				<?php
+				/* translators: 1: number of people who lose the capability, 2: number of people with the role, 3: number of people who used it recently, 4: days. */
+				echo esc_html( sprintf( __( '%1$s of %2$s people with this role lose it. %3$s used it in the last %4$s days.', 'role-right-sizer' ), number_format_i18n( $lose ), number_format_i18n( (int) $impact['total'] ), number_format_i18n( (int) $impact['used_recent'] ), number_format_i18n( (int) $impact['window'] ) ) );
+				?>
+			</summary>
+			<?php if ( $impact['people'] ) : ?>
+				<div class="axle-scroll" tabindex="0" role="region" aria-label="<?php esc_attr_e( 'People who would notice', 'role-right-sizer' ); ?>">
+					<table class="widefat striped rrs-table">
+						<thead>
+							<tr>
+								<th scope="col" class="column-primary"><?php esc_html_e( 'Person', 'role-right-sizer' ); ?></th>
+								<th scope="col"><?php esc_html_e( 'Last used', 'role-right-sizer' ); ?></th>
+								<th scope="col"><?php esc_html_e( 'Outcome', 'role-right-sizer' ); ?></th>
+							</tr>
+						</thead>
+						<tbody>
+							<?php foreach ( $impact['people'] as $person ) : ?>
+								<tr>
+									<td class="column-primary"><?php echo esc_html( $person['name'] . ' (' . $person['login'] . ')' ); ?></td>
+									<td>
+										<?php self::print_time( (int) $person['last_used'], __( 'Never', 'role-right-sizer' ) ); ?>
+										<?php if ( $person['lent_last'] ) : ?>
+											<span class="axle-muted"><?php esc_html_e( 'Also used while lent access', 'role-right-sizer' ); ?></span>
+										<?php endif; ?>
+									</td>
+									<td><?php echo esc_html( $person['keeps'] ? __( 'Keeps it another way', 'role-right-sizer' ) : __( 'Loses it', 'role-right-sizer' ) ); ?></td>
+								</tr>
+							<?php endforeach; ?>
+						</tbody>
+					</table>
+				</div>
+				<?php if ( $impact['truncated'] ) : ?>
+					<p class="axle-muted"><?php esc_html_e( 'The list stops at the limit. More people have this role.', 'role-right-sizer' ); ?></p>
+				<?php endif; ?>
+			<?php endif; ?>
+			<p class="axle-muted"><?php esc_html_e( 'Only people you may see are listed.', 'role-right-sizer' ); ?></p>
+		</details>
+		<?php
+	}
+
+	/**
 	 * Prints the change log.
 	 */
 	private function render_changes(): void {
+		$this->render_alerts();
+
 		// Changes to accounts this person may not edit would show which capabilities those accounts lost.
 		$all = array_values(
 			array_filter(
@@ -1566,6 +1689,8 @@ final class Screen implements Service {
 			'role_right_sizer_review_undecided'  => __( 'Some accounts have no decision yet. Choose Keep, Reduce or Remove for each one first.', 'role-right-sizer' ),
 			'role_right_sizer_irreversible'      => __( 'Revoked application passwords and sessions cannot be given back.', 'role-right-sizer' ),
 			'role_right_sizer_keys_what'         => __( 'Choose application passwords, sessions or both.', 'role-right-sizer' ),
+			'role_right_sizer_alert_gone'        => __( 'That alert is already dealt with.', 'role-right-sizer' ),
+			'role_right_sizer_alert_type'        => __( 'Only a new administrator can be put back from here.', 'role-right-sizer' ),
 			'role_right_sizer_more_access'       => __( 'That role would give more access than the person has now.', 'role-right-sizer' ),
 			'role_right_sizer_role_unknown'      => __( 'That role does not exist.', 'role-right-sizer' ),
 		);
@@ -1634,6 +1759,12 @@ final class Screen implements Service {
 					$message .= ' ' . sprintf( _n( '%s account could not be changed. The reason is in the review.', '%s accounts could not be changed. The reasons are in the review.', $failed, 'role-right-sizer' ), number_format_i18n( $failed ) );
 				}
 				break;
+			case 'alert_dismissed':
+				$message = __( 'Dismissed. The alert stays in the list below for 90 days.', 'role-right-sizer' );
+				break;
+			case 'alert_put_back':
+				$message = __( 'The new administrator role is taken away. The change is in the log, where Undo gives it back.', 'role-right-sizer' );
+				break;
 			case 'review_partial':
 				/* translators: %s: number of accounts. */
 				$message = sprintf( _n( 'Finishing is part way. %s account is still waiting. Press Finish again to carry on.', 'Finishing is part way. %s accounts are still waiting. Press Finish again to carry on.', $count, 'role-right-sizer' ), number_format_i18n( $count ) );
@@ -1654,7 +1785,7 @@ final class Screen implements Service {
 			<div class="notice notice-success is-dismissible rrs-notice">
 				<p>
 					<span class="rrs-notice-text"><?php echo esc_html( $message ); ?></span>
-					<?php if ( in_array( $done, array( 'applied', 'trial_started', 'review_finished', 'fixed' ), true ) && $batch ) : ?>
+					<?php if ( in_array( $done, array( 'applied', 'trial_started', 'review_finished', 'fixed', 'alert_put_back' ), true ) && $batch ) : ?>
 						<?php self::print_action( 'undo_batch', $count > 1 ? __( 'Undo all', 'role-right-sizer' ) : __( 'Undo', 'role-right-sizer' ), array( 'batch' => $batch ), array( 'style' => 'link' ) ); ?>
 					<?php endif; ?>
 				</p>
@@ -1763,6 +1894,22 @@ final class Screen implements Service {
 					'trial_extend'  => 'trial_extended',
 				);
 				$args   = is_wp_error( $result ) ? array( 'rrs_errors' => self::codes( array( $result ) ) ) : array( 'rrs_done' => $done[ $task ] );
+				break;
+
+			case 'alert_dismiss':
+				$id   = isset( $_POST['alert'] ) ? absint( $_POST['alert'] ) : 0;
+				$tab  = 'changes';
+				$args = $this->alerts->dismiss( $id ) ? array( 'rrs_done' => 'alert_dismissed' ) : array( 'rrs_errors' => 'alert_gone' );
+				break;
+
+			case 'alert_put_back':
+				$result = $this->alerts->put_back( isset( $_POST['alert'] ) ? absint( $_POST['alert'] ) : 0 );
+				$tab    = 'changes';
+				$args   = is_wp_error( $result ) ? array( 'rrs_errors' => self::codes( array( $result ) ) ) : array(
+					'rrs_done'  => 'alert_put_back',
+					'rrs_count' => 1,
+					'rrs_batch' => (int) $result['batch'],
+				);
 				break;
 
 			case 'dismiss_steps':

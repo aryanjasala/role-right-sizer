@@ -38,7 +38,7 @@ Someone writes "I can't upload images" after a role change. **Check what Pat can
 
 - Not signed in as them. The request carries a logged-in cookie made for that one call. Its session token is destroyed right afterwards, whatever happens, and a signed probe cookie works once, for two minutes (`role_right_sizer_probe_ttl`), only for the person it names.
 - Nothing is saved. A REST route is answered right after its permission check, so a `POST`, `PUT`, `PATCH` or `DELETE` creates, changes and deletes nothing. A screen is always loaded with `GET`. No page or response body ever reaches you, only allowed or refused, the capability, and the roles that have it.
-- Only this site, only people you may edit. The target must be an admin file of this site (`upload.php`, `admin.php?page=my-plugin`) or a route of this site (`/wp/v2/media`). Files that act on a plain request (`admin-ajax.php`, `admin-post.php`, `update.php`, `export.php` and a few more) are refused (`role_right_sizer_probe_blocked_screens`). It needs the Right-Sizer capability and `edit_user` for the person.
+- Only this site, only people you may edit. The target must be an admin file of this site (`upload.php`, `admin.php?page=my-plugin`) or a route of this site (`/wp/v2/media`). Files that act on a plain request (`admin-ajax.php`, `admin-post.php`, `update.php`, `export.php` and a few more) are refused (`role_right_sizer_probe_blocked_screens`). A screen is opened for real, as that person, with `GET`, so a plugin screen that changes data on a plain link with no nonce would run too. Add such a screen to the filter, with its query if it is only one screen of `admin.php` (`admin.php?page=my-plugin&action=delete`). It needs the Right-Sizer capability and `edit_user` for the person.
 - The answer. Allowed, or refused with the capability, the roles that have it (smallest first) and every refused check. A screen the menu hides is refused with the capability its menu entry asks for. If WordPress refuses outright (`do_not_allow`), or no capability check failed, it says so and offers no fix.
 - The smallest fix. Give that one capability to the person only, or add the smallest role that has it on top of their roles. You only get what you could give yourself: a capability you hold, a role WordPress lets you assign (`get_editable_roles()`), never your own account, never the exclude list, never someone on a role trial. Each fix asks first, goes through the change log (`fix_cap` or `fix_role`) and has Undo.
 
@@ -97,6 +97,10 @@ Recommendations stay hidden until tracking has run for the learning period (30 d
   - A capability only counts once it has been on the role since the start of the window, or since tracking began if that is later, and for at least a whole learning period. One a plugin added last week never had the chance to be used. The capability history below records when each role gained each capability. A capability put back with Undo counts from that moment too, so a suggestion you undid does not come back for a whole window.
   - Each one says who it belongs to, when that can be told: the plugin that added it (read from the call stack when the role changed), a registered post type or taxonomy that checks it, or an active plugin whose folder name is in the capability name (`manage_woocommerce`). Filter it with `role_right_sizer_capability_owner`. The screen groups them by role and owner, and `apply --all` leaves the ones of an active owner alone unless you add `--include-plugin-caps`.
 
+**Alerts.** Role Right-Sizer also notices when access grows without it: an account becomes an administrator (any role that can manage options), an account is given a capability of its own, or a role gains a capability. Each is an alert with who did it (a logged-in user, WP-CLI, a scheduled task or the plugin whose code made the change), one email per request to the site admin address, a note in Site Health and a card on the Changes tab. A new administrator can be put back to the roles the account had, through the change log, so Undo works. Not alerts: anything Role Right-Sizer itself applied or undid, anything Axle Elevate does, and capabilities a role gains while a plugin is activated, updated or installed. Alerts are kept for 90 days (`role_right_sizer_alert_keep_days`) and are part of the personal data exporter and eraser.
+
+**Impact preview.** The confirmation step for a capability on a role opens a list of the people who have the role, when each last used the capability, and who would really lose it: people who hold it through another role or on their own account keep it. Use while Axle Elevate lent access is shown apart and never counts as use of the role. Only accounts you may edit are listed or counted, so the list never reveals who else exists. It stops at 500 people (`role_right_sizer_impact_limit`). `wp role-right-sizer impact <role> <capability>` prints the same list. It changes nothing.
+
 Site Health only makes it a security recommendation when accounts have more access than they use. Leftover capabilities on roles are mentioned as housekeeping: a capability no code checks grants nothing. Capabilities of an active owner are not counted.
 
 The screen also says how many accounts it did not check and why: accounts that have not logged in yet but are younger than the learning period are not flagged yet, and accounts with nothing beyond `read` have nothing to make smaller (`role_right_sizer_skipped_lines`).
@@ -109,11 +113,18 @@ The report is built 100 users at a time. A build runs up to 20 batches in the re
 
 | Hook | Type | Use |
 | --- | --- | --- |
-| `role_right_sizer_capability` | filter | `( string $capability )`. Who may open the screen, the CSV and the abilities. Default `promote_users`. Details about one account also need `edit_user` for that account, and changing it needs `promote_user` |
+| `role_right_sizer_capability` | filter | `( string $capability )`. Who may open the screen, the CSV and the abilities. Default `promote_users`. Details about one account also need `edit_user` for that account, and changing it needs `edit_user` and `promote_user` for that account |
 | `role_right_sizer_can_view_user` | filter | `( bool $allowed, int $user_id )`. Whether the current user may see capabilities, usage, changes and trials of an account. Default whether they may edit it. WP-CLI always may |
 | `role_right_sizer_review_keys` | filter | `( bool $record )`. Whether a review records each account's application passwords and sessions when it starts. Default true |
 | `role_right_sizer_keys_limit` | filter | `( int $limit )`. Most application passwords and sessions listed for one account. Default 20 |
 | `role_right_sizer_keys_revoked` | action | `( array $change, array $entry, int $review_id )`. Application passwords or sessions were revoked during a review |
+| `role_right_sizer_alert` | action | `( array $event )`. Access grew outside Role Right-Sizer and the alert was saved. `id`, `time`, `type` (`admin_gained`, `cap_gained`, `role_cap_gained`), `user_id`, `login`, `role`, `caps`, `before`, `by`, `source` |
+| `role_right_sizer_alert_ignore` | filter | `( bool $ignore, array $event )`. Leave a change out of the alerts. Default true for Axle Elevate, false otherwise |
+| `role_right_sizer_alert_recipients` | filter | `( string[] $emails )`. Who gets the email. Default the site admin email. Return an empty array to send none |
+| `role_right_sizer_alert_keep_days` | filter | `( int $days )`. Days alerts are kept. Default 90 |
+| `role_right_sizer_impact_limit` | filter | `( int $limit )`. Most people an impact preview lists for one role. Default 500 |
+| `role_right_sizer_impact` | filter | `( array $result, string $role, string $cap )`. The impact preview before it is shown or returned |
+| `role_right_sizer_can_edit_role_cap` | filter | `( bool $allowed, string $role, string $cap )`. Whether the current user may remove a capability from a role, or put it back with Undo. Default: they hold the capability or `manage_options`. WP-CLI always may |
 | `role_right_sizer_hook_capability_map` | filter | `( array $map )`. Hook name => capability, list of capabilities, or a callable that gets the hook's arguments and returns capabilities. Read on `init` |
 | `role_right_sizer_screen_capability` | filter | `( string $cap, WP_Screen\|null $screen )`. The capability an admin screen visit counts as. `''` records nothing |
 | `role_right_sizer_ignored_capabilities` | filter | `( string[] $caps )`. Never counted as used, lost or unused. Default `exist` and `level_0` to `level_10` |
@@ -129,7 +140,7 @@ The report is built 100 users at a time. A build runs up to 20 batches in the re
 | `role_right_sizer_trial_wall_data` | filter | `( array $data, array\|null $trial )`. The `axle_wall` data of a refused REST request: `plugin`, `capability`, `message`, `action_label`, `request_route` |
 | `role_right_sizer_can_probe` | filter | `( bool $allowed, int $user_id )`. Whether the current user may run "Why can't they?" for a person. Default whether they may edit the person. WP-CLI always may |
 | `role_right_sizer_probe_ttl` | filter | `( int $seconds )`. How long the one-request cookie and session live. Default 120, 30 to 300 |
-| `role_right_sizer_probe_blocked_screens` | filter | `( string[] $files )`. Admin files that cannot be loaded as another person |
+| `role_right_sizer_probe_blocked_screens` | filter | `( string[] $files )`. Admin files that cannot be loaded as another person. An entry with a query (`admin.php?page=my-plugin&action=delete`) blocks targets that start with it |
 | `role_right_sizer_probe_presets` | filter | `( array $presets )`. The quick picks on the check form: `kind`, `target`, `method`, `label` |
 | `role_right_sizer_probe_fetch_url` | filter | `( string $url, string $kind )`. Where the request goes, for a site that cannot reach its own address |
 | `role_right_sizer_probe_request_args` | filter | `( array $args, string $kind )`. Arguments of that request, such as a Host header. The cookies cannot be changed |
@@ -283,6 +294,10 @@ wp role-right-sizer review revoke-keys <review-id> <user> [--what=passwords|sess
 wp role-right-sizer review finish <review-id> [--yes]
 wp role-right-sizer review discard <review-id> [--yes]
 wp role-right-sizer review export <review-id> [--format=csv|html] [--file=<path>]
+wp role-right-sizer alerts list [--all] [--format=...]
+wp role-right-sizer alerts dismiss <alert>
+wp role-right-sizer alerts put-back <alert> [--yes]
+wp role-right-sizer impact <role> <capability> [--format=table|csv|json|yaml]
 wp role-right-sizer access check <user> (--screen=<screen> | --route=<route> [--method=<method>]) [--format=text|json]
 wp role-right-sizer access fix <user> (--cap=<capability> | --role=<role>) [--dry-run] [--yes]
 ```

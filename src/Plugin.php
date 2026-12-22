@@ -11,7 +11,9 @@ use AryanX\Axle\RoleRightSizer\Admin\CheckScreen;
 use AryanX\Axle\RoleRightSizer\Admin\NetworkScreen;
 use AryanX\Axle\RoleRightSizer\Admin\Screen;
 use AryanX\Axle\RoleRightSizer\Cli\AccessCommand;
+use AryanX\Axle\RoleRightSizer\Cli\AlertsCommand;
 use AryanX\Axle\RoleRightSizer\Cli\Command;
+use AryanX\Axle\RoleRightSizer\Cli\ImpactCommand;
 use AryanX\Axle\RoleRightSizer\Cli\ReviewCommand;
 use AryanX\Axle\RoleRightSizer\Cli\TrialCommand;
 use AryanX\Axle\RoleRightSizer\Health\SiteHealth;
@@ -44,6 +46,20 @@ final class Plugin {
 	 * @var Settings
 	 */
 	private Settings $settings;
+
+	/**
+	 * Access that grew outside the plugin.
+	 *
+	 * @var Alerts
+	 */
+	private Alerts $alerts;
+
+	/**
+	 * Who would lose a capability a role gives up.
+	 *
+	 * @var Impact
+	 */
+	private Impact $impact;
 
 	/**
 	 * Recorded usage.
@@ -156,8 +172,10 @@ final class Plugin {
 		$this->history     = new CapabilityHistory( $this->settings );
 		$this->recommender = new Recommender( $this->settings, $this->store );
 		$this->report      = new Report( $this->settings, $this->recommender, $this->store, $this->history );
+		$this->impact      = new Impact( $this->settings, $this->store, $this->history );
 		$this->changes     = new Changes();
 		$this->applier     = new Applier( $this->settings, $this->recommender, $this->report, $this->changes );
+		$this->alerts      = new Alerts( $this->applier );
 		$this->trials      = new Trials( $this->settings, $this->applier, $this->recommender, $this->report );
 		$this->reviews     = new Reviews( $this->settings, $this->applier, $this->report, $this->store, $this->changes, $this->trials );
 	}
@@ -199,6 +217,15 @@ final class Plugin {
 	}
 
 	/**
+	 * Who would lose a capability a role gives up.
+	 *
+	 * @return Impact
+	 */
+	public function impact(): Impact {
+		return $this->impact;
+	}
+
+	/**
 	 * Works out recommendations.
 	 *
 	 * @return Recommender
@@ -235,6 +262,15 @@ final class Plugin {
 	}
 
 	/**
+	 * Access that grew outside the plugin.
+	 *
+	 * @return Alerts
+	 */
+	public function alerts(): Alerts {
+		return $this->alerts;
+	}
+
+	/**
 	 * Trials of a smaller role.
 	 *
 	 * @return Trials
@@ -262,6 +298,7 @@ final class Plugin {
 		$services = array(
 			$this->recorder,
 			$this->history,
+			$this->alerts,
 			new AdminScreens( $this->recorder ),
 			new RestWatcher( $this->recorder ),
 			$this->report,
@@ -270,9 +307,9 @@ final class Plugin {
 			new Watcher( $this->trials ),
 			new Responder(),
 			$check,
-			new Screen( $this->settings, $this->store, $this->recommender, $this->report, $this->changes, $this->applier, $this->trials, $this->reviews, $check ),
+			new Screen( $this->settings, $this->store, $this->recommender, $this->report, $this->changes, $this->applier, $this->trials, $this->reviews, $check, $this->alerts, $this->impact ),
 			new NetworkScreen( $this->store ),
-			new SiteHealth( $this->settings, $this->report, $this->trials, $this->reviews ),
+			new SiteHealth( $this->settings, $this->report, $this->trials, $this->reviews, $this->alerts ),
 			new Privacy( $this->store, $this->changes, $this->trials, $this->reviews ),
 			new Abilities( $this->settings, $this->store, $this->recommender, $this->report, $this->changes, $this->applier, $this->trials, $this->reviews ),
 		);
@@ -285,6 +322,8 @@ final class Plugin {
 			\WP_CLI::add_command( 'role-right-sizer', new Command( $this->settings, $this->store, $this->recommender, $this->report, $this->changes, $this->applier ) );
 			\WP_CLI::add_command( 'role-right-sizer trial', new TrialCommand( $this->trials ) );
 			\WP_CLI::add_command( 'role-right-sizer review', new ReviewCommand( $this->reviews ) );
+			\WP_CLI::add_command( 'role-right-sizer alerts', new AlertsCommand( $this->alerts ) );
+			\WP_CLI::add_command( 'role-right-sizer impact', new ImpactCommand( $this->impact ) );
 			\WP_CLI::add_command( 'role-right-sizer access', new AccessCommand( new Prober(), $this->applier ) );
 		}
 	}
