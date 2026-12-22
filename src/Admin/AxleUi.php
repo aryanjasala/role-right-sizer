@@ -207,11 +207,10 @@ final class AxleUi {
 		<?php if ( array() !== $args['links'] ) : ?>
 <p id="nav">
 			<?php
-			$links = array();
-			foreach ( (array) $args['links'] as $link ) {
-				$links[] = '<a href="' . esc_url( (string) $link[0] ) . '">' . esc_html( (string) $link[1] ) . '</a>';
+			foreach ( array_values( (array) $args['links'] ) as $index => $link ) {
+				echo $index ? ' | ' : '';
+				echo '<a href="' . esc_url( (string) $link[0] ) . '">' . esc_html( (string) $link[1] ) . '</a>';
 			}
-			echo implode( ' | ', $links ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Each link is escaped above.
 			?>
 </p>
 		<?php endif; ?>

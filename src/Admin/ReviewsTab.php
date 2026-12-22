@@ -10,6 +10,7 @@ namespace AryanX\Axle\RoleRightSizer\Admin;
 use AryanX\Axle\RoleRightSizer\Access;
 use AryanX\Axle\RoleRightSizer\Applier;
 use AryanX\Axle\RoleRightSizer\Changes;
+use AryanX\Axle\RoleRightSizer\Download;
 use AryanX\Axle\RoleRightSizer\Keys;
 use AryanX\Axle\RoleRightSizer\Reviews;
 use AryanX\Axle\RoleRightSizer\Settings;
@@ -168,16 +169,12 @@ final class ReviewsTab {
 				if ( ! $review ) {
 					return array( 'rrs_errors' => 'review_not_found' );
 				}
-				nocache_headers();
 				if ( 'review_csv' === $task ) {
-					header( 'Content-Type: text/csv; charset=utf-8' );
-					header( 'Content-Disposition: attachment; filename=role-right-sizer-review-' . (int) $review['id'] . '-' . gmdate( 'Y-m-d' ) . '.csv' );
-					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSV, not HTML. Every cell is quoted.
-					echo $this->reviews->csv( $review );
+					Download::start( 'text/csv', 'role-right-sizer-review-' . (int) $review['id'] . '-' . gmdate( 'Y-m-d' ) . '.csv' );
+					Download::write( $this->reviews->csv( $review ) );
 				} else {
-					header( 'Content-Type: text/html; charset=utf-8' );
-					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
-					echo $this->reviews->html( $review );
+					Download::start( 'text/html' );
+					Download::write( $this->reviews->html( $review ) );
 				}
 				exit;
 		}

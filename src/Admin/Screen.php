@@ -10,6 +10,7 @@ namespace AryanX\Axle\RoleRightSizer\Admin;
 use AryanX\Axle\RoleRightSizer\Access;
 use AryanX\Axle\RoleRightSizer\Applier;
 use AryanX\Axle\RoleRightSizer\CapabilityOwners;
+use AryanX\Axle\RoleRightSizer\Download;
 use AryanX\Axle\RoleRightSizer\Alerts;
 use AryanX\Axle\RoleRightSizer\Changes;
 use AryanX\Axle\RoleRightSizer\Impact;
@@ -2056,12 +2057,8 @@ final class Screen implements Service {
 			}
 		);
 
-		nocache_headers();
-		header( 'Content-Type: text/csv; charset=utf-8' );
-		header( 'Content-Disposition: attachment; filename=role-right-sizer-' . gmdate( 'Y-m-d' ) . '.csv' );
-
-		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSV, not HTML. csv_line() quotes every cell.
-		echo self::csv_line( self::csv_columns() );
+		Download::start( 'text/csv', 'role-right-sizer-' . gmdate( 'Y-m-d' ) . '.csv' );
+		Download::write( self::csv_line( self::csv_columns() ) );
 
 		$page = 1;
 		do {
@@ -2085,8 +2082,7 @@ final class Screen implements Service {
 					$this->store->last_login( $user->ID ),
 					$this->store->last_active( $user->ID )
 				);
-				// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSV, not HTML. csv_line() quotes every cell.
-				echo self::csv_line( $row );
+				Download::write( self::csv_line( $row ) );
 			}
 			++$page;
 			$found = count( $users );
