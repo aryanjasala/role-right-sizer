@@ -1619,6 +1619,10 @@ final class Screen implements Service {
 					$message .= ' ' . sprintf( _n( '%s account could not be changed. The reason is in the review.', '%s accounts could not be changed. The reasons are in the review.', $failed, 'role-right-sizer' ), number_format_i18n( $failed ) );
 				}
 				break;
+			case 'review_partial':
+				/* translators: %s: number of accounts. */
+				$message = sprintf( _n( 'Finishing is part way. %s account is still waiting. Press Finish again to carry on.', 'Finishing is part way. %s accounts are still waiting. Press Finish again to carry on.', $count, 'role-right-sizer' ), number_format_i18n( $count ) );
+				break;
 			case 'review_discarded':
 				$message = __( 'Review discarded. No account changed.', 'role-right-sizer' );
 				break;
