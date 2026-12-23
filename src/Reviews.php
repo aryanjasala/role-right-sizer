@@ -1084,6 +1084,7 @@ final class Reviews implements Service {
 			<th scope="col"><?php esc_html_e( 'Person', 'role-right-sizer' ); ?></th>
 			<th scope="col"><?php esc_html_e( 'Role at review', 'role-right-sizer' ); ?></th>
 			<th scope="col"><?php esc_html_e( 'Last active', 'role-right-sizer' ); ?></th>
+			<th scope="col"><?php esc_html_e( 'Keys', 'role-right-sizer' ); ?></th>
 			<th scope="col"><?php esc_html_e( 'Recommendation', 'role-right-sizer' ); ?></th>
 			<th scope="col"><?php esc_html_e( 'Decision', 'role-right-sizer' ); ?></th>
 			<th scope="col"><?php esc_html_e( 'Note', 'role-right-sizer' ); ?></th>
@@ -1098,6 +1099,7 @@ final class Reviews implements Service {
 				<th scope="row"><?php echo esc_html( ! empty( $entry['erased'] ) ? __( '(removed on request)', 'role-right-sizer' ) : $entry['name'] . ' (' . $entry['login'] . ')' ); ?></th>
 				<td><?php echo esc_html( self::roles_text( (array) $entry['roles'] ) ); ?></td>
 				<td><?php echo esc_html( (int) $entry['last_active'] ? self::utc( (int) $entry['last_active'] ) : __( 'Never', 'role-right-sizer' ) ); ?></td>
+				<td><?php echo esc_html( self::keys_text( $entry ) ); ?></td>
 				<td><?php echo esc_html( self::recommendation_text( $entry ) ); ?></td>
 				<td><?php echo esc_html( $this->decision_text( $entry ) ); ?></td>
 				<td><?php echo esc_html( (string) $entry['note'] ); ?></td>
@@ -1131,6 +1133,39 @@ final class Reviews implements Service {
 		<?php
 
 		return (string) ob_get_clean();
+	}
+
+	/**
+	 * An account's keys in words, for the printable report.
+	 *
+	 * @param array $entry The entry.
+	 * @return string Empty when the review did not record keys.
+	 */
+	public static function keys_text( array $entry ): string {
+		$text = '';
+		if ( isset( $entry['keys']['passwords'] ) ) {
+			$text = sprintf(
+				/* translators: 1: number of application passwords, 2: number of sessions. */
+				__( '%1$s application passwords, %2$s sessions', 'role-right-sizer' ),
+				number_format_i18n( (int) $entry['keys']['passwords'] ),
+				number_format_i18n( (int) ( $entry['keys']['sessions'] ?? 0 ) )
+			);
+			if ( ! empty( $entry['keys']['last_used'] ) ) {
+				/* translators: %s: date and time. */
+				$text .= '. ' . sprintf( __( 'Last key use %s', 'role-right-sizer' ), self::utc( (int) $entry['keys']['last_used'] ) );
+			}
+		}
+		if ( ! empty( $entry['revoked'] ) ) {
+			$text .= ( '' === $text ? '' : '. ' ) . sprintf(
+				/* translators: 1: date and time, 2: number of application passwords, 3: number of sessions. */
+				__( 'Revoked %1$s: %2$s application passwords, %3$s sessions', 'role-right-sizer' ),
+				self::utc( (int) $entry['revoked']['time'] ),
+				number_format_i18n( (int) $entry['revoked']['passwords'] ),
+				number_format_i18n( (int) $entry['revoked']['sessions'] )
+			);
+		}
+
+		return $text;
 	}
 
 	/**
