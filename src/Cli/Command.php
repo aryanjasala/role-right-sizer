@@ -475,7 +475,10 @@ final class Command {
 		if ( $changes ) {
 			$this->settings->save( $changes );
 			$this->report->rebuild( 0 );
-			\WP_CLI::success( 'Settings saved. Recommendations rebuilt.' );
+			// A script reading csv, json or yaml gets the list alone on standard output.
+			if ( 'table' === (string) ( $assoc_args['format'] ?? 'table' ) ) {
+				\WP_CLI::success( 'Settings saved. Recommendations rebuilt.' );
+			}
 		}
 
 		$all  = $this->settings->all();
