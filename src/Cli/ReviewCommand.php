@@ -361,6 +361,10 @@ final class ReviewCommand {
 				\WP_CLI::warning( sprintf( '%s: %s', $entry['login'], $entry['result']['message'] ) );
 			}
 		}
+		$left = ( $counts['failed'] ?? 0 ) + ( $counts['gone'] ?? 0 );
+		if ( $left ) {
+			\WP_CLI::error( sprintf( 'Review finished, but %d account(s) were not changed. %d applied, change batch %d.', $left, $counts['applied'] ?? 0, $result['batch'] ) );
+		}
 		\WP_CLI::success( sprintf( 'Review finished. %d applied, change batch %d.', $counts['applied'] ?? 0, $result['batch'] ) );
 	}
 

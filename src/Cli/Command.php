@@ -337,6 +337,9 @@ final class Command {
 			\WP_CLI::error( 'Nothing was changed.' );
 		}
 
+		if ( $result['errors'] ) {
+			\WP_CLI::error( sprintf( 'Applied %d change(s) as batch %d, %d were refused. Undo with: wp role-right-sizer undo %d --batch', count( $result['changes'] ), $result['batch'], count( $result['errors'] ), $result['batch'] ) );
+		}
 		\WP_CLI::success( sprintf( 'Applied %d change(s) as batch %d. Undo them with: wp role-right-sizer undo %d --batch', count( $result['changes'] ), $result['batch'], $result['batch'] ) );
 	}
 
@@ -365,6 +368,9 @@ final class Command {
 			$result = $this->applier->undo_batch( (int) $change['batch'] );
 			foreach ( $result['errors'] as $change_id => $error ) {
 				\WP_CLI::warning( sprintf( 'Change %d: %s', $change_id, $error->get_error_message() ) );
+			}
+			if ( $result['errors'] ) {
+				\WP_CLI::error( sprintf( 'Undid %d change(s). %d could not be undone.', count( $result['undone'] ), count( $result['errors'] ) ) );
 			}
 			\WP_CLI::success( sprintf( 'Undid %d change(s).', count( $result['undone'] ) ) );
 			return;
