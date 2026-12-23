@@ -75,6 +75,9 @@ final class TrialCommand {
 		if ( ! $result['trials'] ) {
 			\WP_CLI::error( 'No trial started.' );
 		}
+		if ( $result['errors'] ) {
+			\WP_CLI::error( sprintf( 'Started %d trial(s). %d did not start.', count( $result['trials'] ), count( $result['errors'] ) ) );
+		}
 		\WP_CLI::success( sprintf( 'Started %d trial(s).', count( $result['trials'] ) ) );
 	}
 
