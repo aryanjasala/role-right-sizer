@@ -51,13 +51,14 @@ It is cheap enough for busy sites: everything is collected in memory and written
 * Changes go through core's own role functions, so other plugins see them.
 * "Reduce to" in an access review lists only roles that give fewer capabilities, all of them ones the person already has.
 * A role that Axle Elevate lends for an hour does not count as an administrator, and what the person does with it never makes their normal role look too small.
+* An email, a Site Health note and a card on the Changes tab when someone becomes an administrator, an account is given a capability or a role gains one outside Role Right-Sizer, with who did it. A new administrator can be put back in one click. Plugin activations and updates, Axle Elevate and Role Right-Sizer's own changes are left out.
 * Before you remove a capability from a role, the confirmation step lists the people who have the role, when each last used it, and who would really lose it.
 * "Why can't they?" only works for people you may edit, only on this site's admin screens and REST routes, never signs in as the person, and stops a REST write after its permission check so nothing is saved. A fix only gives what you could give yourself.
 
 = For developers and AI agents =
 
 * Filters for every default, limit and list, and actions for every change and undo. See the reference on GitHub.
-* WP-CLI: `wp role-right-sizer report`, `usage`, `apply`, `undo`, `changes`, `settings`, `forget`, `trial start|list|denials|restore|extend|keep` and `review start|list|show|decide|keep-rest|finish|discard|export`, `impact <role> <capability>` and `access check|fix`.
+* WP-CLI: `wp role-right-sizer report`, `usage`, `apply`, `undo`, `changes`, `settings`, `forget`, `trial start|list|denials|restore|extend|keep`, `review start|list|show|decide|keep-rest|finish|discard|export`, `alerts list|dismiss|put-back`, `impact <role> <capability>` and `access check|fix`.
 * On WordPress 6.9 and later, abilities let AI agents read the recommendations and the change log, apply one, undo it, run a trial, and check why a person cannot do something, with the same protections. They can also list access reviews and export their evidence, but never decide one.
 * A CSV download of every user you may edit, with their role, recommended role, last activity and the capabilities they used. Someone who may open the screen but not edit an account never sees that account's capabilities, in the screen, the CSV, REST or an ability.
 * A Site Health check that says when accounts have more access than they use, when a trial is over and waits for a decision, or when it is time for the next access review. Leftover capabilities on roles are mentioned as housekeeping, not as a security issue.

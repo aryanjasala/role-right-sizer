@@ -2,7 +2,7 @@ const { test, expect, wp, wpEval, logInAs, openEditor } = require( './utils' );
 const { bridge, unbridge } = require( './seed' );
 
 const SCREEN = '/wp-admin/users.php?page=role-right-sizer';
-const OPTIONS = [ 'role_right_sizer_settings', 'role_right_sizer_report', 'role_right_sizer_changes', 'role_right_sizer_capability_history', 'role_right_sizer_trials', 'role_right_sizer_reviews' ];
+const OPTIONS = [ 'role_right_sizer_settings', 'role_right_sizer_report', 'role_right_sizer_changes', 'role_right_sizer_capability_history', 'role_right_sizer_trials', 'role_right_sizer_reviews', 'role_right_sizer_alerts' ];
 // Capabilities the tests put on core roles, taken off again in reset().
 const TEST_CAPS = [ [ 'administrator', 'rrs_e2e_approve' ] ];
 const LOGINS = [ 'pat', 'sam', 'olive', 'gus', 'casey', 'jo' ];
@@ -403,6 +403,7 @@ test.describe( 'Role Right-Sizer', () => {
 
 		// Site Health: leftover capabilities are housekeeping, not a security recommendation,
 		// and the active plugin's capability is not counted.
+		wpTry( 'option', 'delete', 'role_right_sizer_alerts' );
 		const health = JSON.parse(
 			wpEval( `
 				$tests = apply_filters( 'site_status_tests', array() );
@@ -623,6 +624,7 @@ test.describe( 'Role Right-Sizer', () => {
 		endNow( 1 );
 		expect( list()[ 0 ] ).toMatchObject( { status: 'ended', days_left: 0 } );
 		expect( roles( 'pat' ) ).toBe( 'editor' );
+		wpTry( 'option', 'delete', 'role_right_sizer_alerts' );
 		const health = JSON.parse( wpEval( `
 			$tests = apply_filters( 'site_status_tests', array() );
 			echo wp_json_encode( call_user_func( $tests['direct']['role_right_sizer']['test'] ) );
@@ -776,7 +778,8 @@ test.describe( 'Role Right-Sizer', () => {
 		wp( 'role-right-sizer', 'undo', String( JSON.parse( wp( 'role-right-sizer', 'changes', '--format=json' ) )[ 0 ].id ) );
 
 		wpEval( "$log = get_option( 'role_right_sizer_reviews' ); $log['items'][0]['finished'] = time() - 100 * DAY_IN_SECONDS; update_option( 'role_right_sizer_reviews', $log, false );" );
-		const health = JSON.parse( wpEval( "echo wp_json_encode( ( new AryanX\\Axle\\RoleRightSizer\\Health\\SiteHealth( new AryanX\\Axle\\RoleRightSizer\\Settings(), AryanX\\Axle\\RoleRightSizer\\Plugin::instance()->report(), AryanX\\Axle\\RoleRightSizer\\Plugin::instance()->trials(), AryanX\\Axle\\RoleRightSizer\\Plugin::instance()->reviews() ) )->run() );" ) );
+		wpTry( 'option', 'delete', 'role_right_sizer_alerts' );
+		const health = JSON.parse( wpEval( "echo wp_json_encode( ( new AryanX\\Axle\\RoleRightSizer\\Health\\SiteHealth( new AryanX\\Axle\\RoleRightSizer\\Settings(), AryanX\\Axle\\RoleRightSizer\\Plugin::instance()->report(), AryanX\\Axle\\RoleRightSizer\\Plugin::instance()->trials(), AryanX\\Axle\\RoleRightSizer\\Plugin::instance()->reviews(), AryanX\\Axle\\RoleRightSizer\\Plugin::instance()->alerts() ) )->run() );" ) );
 		expect( health.description ).toContain( 'review' );
 		wp( 'role-right-sizer', 'settings', '--review-interval=365' );
 		expect( JSON.parse( wp( 'role-right-sizer', 'settings', '--format=json' ) ).find( ( row ) => row.setting === 'review_interval' ).value ).toBe( '365' );
@@ -993,6 +996,20 @@ test.describe( 'Role Right-Sizer', () => {
 		} finally {
 			unbridge();
 		}
+	} );
+
+	test( 'alerts: an administrator made outside the plugin is listed with who did it, and can be put back', async () => {
+		createUser( 'jo', 'editor' );
+		wp( 'user', 'set-role', 'jo', 'administrator' );
+
+		const alerts = JSON.parse( wp( 'role-right-sizer', 'alerts', 'list', '--format=json' ) );
+		const alert = alerts.find( ( row ) => row.what.includes( 'jo became administrator' ) );
+		expect( alert ).toBeTruthy();
+		expect( alert.by ).toBe( 'WP-CLI' );
+
+		wp( 'role-right-sizer', 'alerts', 'put-back', alert.id, '--yes' );
+		expect( roles( 'jo' ) ).toBe( 'editor' );
+		expect( JSON.parse( wp( 'role-right-sizer', 'alerts', 'list', '--format=json' ) ).find( ( row ) => row.id === alert.id ) ).toBeUndefined();
 	} );
 
 	test( 'impact: WP-CLI lists who would lose a capability, when they last used it, and changes nothing', async ( { browser } ) => {

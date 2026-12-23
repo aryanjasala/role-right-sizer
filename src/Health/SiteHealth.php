@@ -9,6 +9,7 @@ namespace AryanX\Axle\RoleRightSizer\Health;
 
 use AryanX\Axle\RoleRightSizer\Admin\AxleUi;
 use AryanX\Axle\RoleRightSizer\Admin\Screen;
+use AryanX\Axle\RoleRightSizer\Alerts;
 use AryanX\Axle\RoleRightSizer\Report;
 use AryanX\Axle\RoleRightSizer\Reviews;
 use AryanX\Axle\RoleRightSizer\Service;
@@ -52,14 +53,23 @@ final class SiteHealth implements Service {
 	private Reviews $reviews;
 
 	/**
+	 * Access that grew outside the plugin.
+	 *
+	 * @var Alerts
+	 */
+	private Alerts $alerts;
+
+	/**
 	 * Sets up the check.
 	 *
 	 * @param Settings $settings Settings and limits.
 	 * @param Report   $report   Saved recommendations.
 	 * @param Trials   $trials   Trials of a smaller role.
 	 * @param Reviews  $reviews  Access reviews.
+	 * @param Alerts   $alerts   Access that grew outside the plugin.
 	 */
-	public function __construct( Settings $settings, Report $report, Trials $trials, Reviews $reviews ) {
+	public function __construct( Settings $settings, Report $report, Trials $trials, Reviews $reviews, Alerts $alerts ) {
+		$this->alerts   = $alerts;
 		$this->reviews  = $reviews;
 		$this->settings = $settings;
 		$this->report   = $report;
@@ -242,12 +252,41 @@ final class SiteHealth implements Service {
 	}
 
 	/**
+	 * Adds access that grew outside the plugin and nobody has looked at.
+	 *
+	 * @param array $result Site Health result so far.
+	 * @return array
+	 */
+	private function alert_status( array $result ): array {
+		$open = count( $this->alerts->open() );
+		if ( ! $open ) {
+			return $result;
+		}
+
+		/* translators: %s: number of alerts. */
+		$label = sprintf( _n( '%s change in access was made outside Role Right-Sizer', '%s changes in access were made outside Role Right-Sizer', $open, 'role-right-sizer' ), number_format_i18n( $open ) );
+		if ( 'good' === $result['status'] ) {
+			$result['status']         = 'recommended';
+			$result['badge']['color'] = 'orange';
+			$result['label']          = $label;
+			$result['description']    = '<p>' . esc_html__( 'Someone became an administrator, an account was given a capability, or a role gained one. Check that you know why.', 'role-right-sizer' ) . '</p>';
+		} else {
+			$result['description'] .= '<p>' . esc_html( $label ) . '.</p>';
+		}
+		$result['actions'] .= sprintf( '<p><a href="%s">%s</a></p>', esc_url( Screen::url( array( 'tab' => 'changes' ) ) ), esc_html__( 'Look at the changes', 'role-right-sizer' ) );
+
+		return $result;
+	}
+
+	/**
 	 * The result, through a filter.
 	 *
 	 * @param array $result Site Health result.
 	 * @return array
 	 */
 	private function filtered( array $result ): array {
+		$result = $this->alert_status( $result );
+
 		/**
 		 * Filters Role Right-Sizer's Site Health result.
 		 *
