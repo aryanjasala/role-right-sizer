@@ -440,6 +440,63 @@ final class Applier {
 	}
 
 	/**
+	 * Takes a capability away from one account, the one it was given directly: used to put back an alert.
+	 *
+	 * The same protections as giving it: never your own account, never the exclude list, never someone on
+	 * a role trial, and only a capability you hold yourself. A capability that comes through the role is
+	 * left alone. The change goes in the log, so Undo gives it back.
+	 *
+	 * @param int    $user_id User ID.
+	 * @param string $cap     The capability.
+	 * @param int    $batch   Batch to add the change to, 0 to start one.
+	 * @return array|\WP_Error The change, or why it was refused.
+	 */
+	public function apply_revoke_cap( int $user_id, string $cap, int $batch = 0 ) {
+		$user = get_userdata( $user_id );
+		if ( ! $user instanceof \WP_User ) {
+			return new \WP_Error( 'role_right_sizer_not_found', __( 'That user does not exist.', 'role-right-sizer' ) );
+		}
+
+		$current = get_current_user_id();
+		if ( $current && $current === $user->ID ) {
+			return new \WP_Error( 'role_right_sizer_self', __( 'You cannot change your own role here.', 'role-right-sizer' ) );
+		}
+		if ( in_array( $this->recommender->skip_reason( $user ), array( 'excluded', 'excluded_role', 'super_admin' ), true ) ) {
+			return new \WP_Error( 'role_right_sizer_excluded', __( 'This user is on the exclude list.', 'role-right-sizer' ) );
+		}
+		if ( ! Access::can_manage_user( $user->ID ) ) {
+			return new \WP_Error( 'role_right_sizer_forbidden', __( 'Sorry, you are not allowed to change this user\'s role.', 'role-right-sizer' ) );
+		}
+		if ( (int) get_user_option( Trials::FLAG, $user->ID ) ) {
+			return new \WP_Error( 'role_right_sizer_trial_exists', __( 'On a role trial, so the role is left alone. Decide on the trial first.', 'role-right-sizer' ) );
+		}
+		if ( ! Prober::may_hand_out_cap( $cap ) ) {
+			return new \WP_Error( 'role_right_sizer_fix_cap', __( 'You can only change a capability you have yourself.', 'role-right-sizer' ) );
+		}
+		if ( empty( $user->caps[ $cap ] ) ) {
+			return new \WP_Error( 'role_right_sizer_nothing', __( 'There is nothing to change for this user.', 'role-right-sizer' ) );
+		}
+
+		$before = Temporary::permanent_roles( $user );
+		$change = array(
+			'batch'   => $batch,
+			'by'      => $current,
+			'user_id' => $user->ID,
+			'login'   => $user->user_login,
+			'kind'    => 'revoke_cap',
+			'before'  => $before,
+			'after'   => $before,
+			'cap'     => $cap,
+			'lost'    => array( $cap ),
+		);
+
+		$this->before_apply( $change, $user );
+		$user->remove_cap( $cap );
+
+		return $this->applied( $this->changes->add( $change ) );
+	}
+
+	/**
 	 * Puts back what one change replaced.
 	 *
 	 * @param int  $id      Change ID.
@@ -472,6 +529,19 @@ final class Applier {
 			} else {
 				$user->remove_cap( (string) $change['cap'] );
 			}
+		} elseif ( 'revoke_cap' === $change['kind'] ) {
+			$user = get_userdata( (int) $change['user_id'] );
+			if ( ! $user instanceof \WP_User ) {
+				return new \WP_Error( 'role_right_sizer_gone', __( 'That user no longer exists.', 'role-right-sizer' ) );
+			}
+			$current = get_current_user_id();
+			if ( ( $current && $current === $user->ID ) || ! Access::can_manage_user( $user->ID ) ) {
+				return new \WP_Error( 'role_right_sizer_forbidden', __( 'Sorry, you are not allowed to change this user\'s role.', 'role-right-sizer' ) );
+			}
+			if ( ! Prober::may_hand_out_cap( (string) $change['cap'] ) ) {
+				return new \WP_Error( 'role_right_sizer_fix_cap', __( 'You can only change a capability you have yourself.', 'role-right-sizer' ) );
+			}
+			$user->add_cap( (string) $change['cap'], true );
 		} elseif ( 'unused_cap' === $change['kind'] ) {
 			$role = get_role( (string) $change['role'] );
 			if ( ! $role ) {

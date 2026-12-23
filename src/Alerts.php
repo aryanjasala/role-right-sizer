@@ -207,27 +207,32 @@ final class Alerts implements Service {
 	}
 
 	/**
-	 * Takes a new administrator role away again, with the change log and its Undo.
+	 * Takes what an outside change gave away again, with the change log and its Undo.
 	 *
-	 * Only an `admin_gained` event, and only to the roles the account had before.
+	 * A new administrator goes back to the roles the account had before. A capability given
+	 * to the account is taken away, each one in the same batch. Only for an open alert.
 	 *
 	 * @param int $id Event ID.
-	 * @return array|\WP_Error The change, or why it was refused.
+	 * @return array|\WP_Error The change (the first one, for a capability alert with several), or why it was refused.
 	 */
 	public function put_back( int $id ) {
 		$event = $this->get( $id );
 		if ( ! $event || 'new' !== $event['status'] ) {
 			return new \WP_Error( 'role_right_sizer_alert_gone', __( 'That alert is already dealt with.', 'role-right-sizer' ) );
 		}
-		if ( 'admin_gained' !== $event['type'] ) {
-			return new \WP_Error( 'role_right_sizer_alert_type', __( 'Only a new administrator can be put back from here.', 'role-right-sizer' ) );
+		if ( ! in_array( $event['type'], array( 'admin_gained', 'cap_gained' ), true ) ) {
+			return new \WP_Error( 'role_right_sizer_alert_type', __( 'Only a new administrator or a capability given to an account can be put back from here.', 'role-right-sizer' ) );
 		}
 		if ( ! Access::can_view_user( (int) $event['user_id'] ) ) {
 			return new \WP_Error( 'role_right_sizer_forbidden', __( 'Sorry, you are not allowed to change this user\'s role.', 'role-right-sizer' ) );
 		}
 
-		$before = array_values( array_diff( (array) $event['before'], Recommender::protected_roles() ) );
-		$change = $this->applier->apply_role( (int) $event['user_id'], (string) ( $before[0] ?? '' ), 0, 'alert' );
+		if ( 'cap_gained' === $event['type'] ) {
+			$change = $this->take_back_caps( $event );
+		} else {
+			$before = array_values( array_diff( (array) $event['before'], Recommender::protected_roles() ) );
+			$change = $this->applier->apply_role( (int) $event['user_id'], (string) ( $before[0] ?? '' ), 0, 'alert' );
+		}
 		if ( is_wp_error( $change ) ) {
 			return $change;
 		}
@@ -235,6 +240,52 @@ final class Alerts implements Service {
 		$this->set_status( $id, 'undone' );
 
 		return $change;
+	}
+
+	/**
+	 * Whether an alert can be put back: a new administrator, or a capability the account still holds.
+	 *
+	 * @param array $event The event.
+	 * @return bool
+	 */
+	public static function can_put_back( array $event ): bool {
+		if ( 'admin_gained' === $event['type'] ) {
+			return true;
+		}
+		if ( 'cap_gained' !== $event['type'] ) {
+			return false;
+		}
+		$user = get_userdata( (int) $event['user_id'] );
+
+		return $user instanceof \WP_User && array() !== array_filter(
+			(array) $event['caps'],
+			static function ( $cap ) use ( $user ): bool {
+				return ! empty( $user->caps[ (string) $cap ] );
+			}
+		);
+	}
+
+	/**
+	 * Takes the capabilities of an alert away, the ones the account still holds directly.
+	 *
+	 * @param array $event The event.
+	 * @return array|\WP_Error The first change, or why none could be made.
+	 */
+	private function take_back_caps( array $event ) {
+		$first = null;
+		$error = null;
+		$batch = 0;
+		foreach ( (array) $event['caps'] as $cap ) {
+			$change = $this->applier->apply_revoke_cap( (int) $event['user_id'], (string) $cap, $batch );
+			if ( is_wp_error( $change ) ) {
+				$error = $error ?? $change;
+				continue;
+			}
+			$batch = (int) $change['batch'];
+			$first = $first ?? $change;
+		}
+
+		return $first ?? $error ?? new \WP_Error( 'role_right_sizer_nothing', __( 'There is nothing to change for this user.', 'role-right-sizer' ) );
 	}
 
 	/**
