@@ -81,6 +81,15 @@ final class ProbeTest extends PluginTestCase {
 		return new Applier( $settings, $rec, new Report( $settings, $rec, $store ), new Changes() );
 	}
 
+	public function test_a_blocked_entry_with_a_query_blocks_that_screen_only(): void {
+		Filters\expectApplied( 'role_right_sizer_probe_blocked_screens' )->andReturn( array( 'upload.php', 'admin.php?page=danger&action=delete' ) );
+
+		$this->assertTrue( Prober::is_blocked_screen( 'UPLOAD.php?x=1' ) );
+		$this->assertTrue( Prober::is_blocked_screen( 'admin.php?page=danger&action=delete&id=4' ) );
+		$this->assertFalse( Prober::is_blocked_screen( 'admin.php?page=danger' ) );
+		$this->assertFalse( Prober::is_blocked_screen( 'admin.php?page=safe' ) );
+	}
+
 	public function test_only_admin_screens_and_rest_routes_of_this_site_can_be_named(): void {
 		$screen = Prober::address( 'screen', 'upload.php' );
 		$this->assertSame( 'https://example.com/wp-admin/upload.php', $screen['url'] );
