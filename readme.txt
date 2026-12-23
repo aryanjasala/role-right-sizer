@@ -4,7 +4,7 @@ Tags: roles, capabilities, user roles, security, permissions
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -133,6 +133,21 @@ Yes, as long as it is in the log, which keeps the last 500 changes. Undo puts ba
 7. Why can't they? Trying an upload as a subscriber: the capability that refused it, the roles that have it, and the smallest fix behind a confirmation.
 
 == Changelog ==
+
+= 1.2.0 =
+* New: put back a capability given to an account
+* Fix: escape output without phpcs ignores
+* Fix: leave abilities that change roles out of the Abilities API
+* New: list application passwords and sessions in the printable report
+* New: review application passwords and sessions with the accounts
+* New: alert when access grows outside the plugin
+* New: see who would notice before removing a role capability
+* Fix: warn the screen check opens the page for real
+* Fix: refuse a trial restore when the role changed meanwhile
+* Fix: undo restores an earlier denied capability
+* Fix: finish a big access review in resumable chunks
+* Fix: check the account and capability before changing roles
+* Fix: undo only gives back roles the person may hand out
 
 = 1.1.0 =
 * New: wrap long code values on small screens and prefix the UI asset handles
