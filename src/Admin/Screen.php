@@ -1371,7 +1371,14 @@ final class Screen implements Service {
 								<?php $user = get_userdata( (int) $change['user_id'] ); ?>
 								<strong><?php echo esc_html( $user ? $user->display_name : (string) $change['login'] ); ?></strong>
 								<div class="axle-diff rrs-change">
-									<?php if ( 'fix_cap' === $change['kind'] ) : ?>
+									<?php if ( 'revoke_keys' === $change['kind'] ) : ?>
+										<del>
+											<?php
+											/* translators: 1: number of application passwords, 2: number of sessions. */
+											echo esc_html( sprintf( __( 'Revoked %1$s application passwords and %2$s sessions', 'role-right-sizer' ), number_format_i18n( (int) $change['revoked']['passwords'] ), number_format_i18n( (int) $change['revoked']['sessions'] ) ) );
+											?>
+										</del>
+									<?php elseif ( 'fix_cap' === $change['kind'] ) : ?>
 										<ins><span class="screen-reader-text"><?php esc_html_e( 'Added:', 'role-right-sizer' ); ?></span> <?php echo esc_html( (string) $change['cap'] ); ?></ins>
 									<?php else : ?>
 										<del><span class="screen-reader-text"><?php esc_html_e( 'Before:', 'role-right-sizer' ); ?></span> <?php echo esc_html( self::roles_label( (array) $change['before'] ) ); ?></del>
@@ -1385,6 +1392,8 @@ final class Screen implements Service {
 							<?php if ( $change['undone'] ) : ?>
 								<span class="axle-badge axle-badge--neutral"><?php esc_html_e( 'Undone', 'role-right-sizer' ); ?></span>
 								<span class="axle-muted"><?php self::print_time( (int) $change['undone'] ); ?></span>
+							<?php elseif ( ! empty( $change['final'] ) ) : ?>
+								<span class="axle-badge axle-badge--neutral"><?php esc_html_e( 'Cannot be undone', 'role-right-sizer' ); ?></span>
 							<?php else : ?>
 								<?php
 								self::print_action(
@@ -1678,6 +1687,8 @@ final class Screen implements Service {
 			'role_right_sizer_review_decision'   => __( 'Choose Keep, Reduce or Remove access.', 'role-right-sizer' ),
 			'role_right_sizer_review_role'       => __( 'Choose the role to reduce to.', 'role-right-sizer' ),
 			'role_right_sizer_review_undecided'  => __( 'Some accounts have no decision yet. Choose Keep, Reduce or Remove for each one first.', 'role-right-sizer' ),
+			'role_right_sizer_irreversible'      => __( 'Revoked application passwords and sessions cannot be given back.', 'role-right-sizer' ),
+			'role_right_sizer_keys_what'         => __( 'Choose application passwords, sessions or both.', 'role-right-sizer' ),
 			'role_right_sizer_alert_gone'        => __( 'That alert is already dealt with.', 'role-right-sizer' ),
 			'role_right_sizer_alert_type'        => __( 'Only a new administrator can be put back from here.', 'role-right-sizer' ),
 			'role_right_sizer_more_access'       => __( 'That role would give more access than the person has now.', 'role-right-sizer' ),
@@ -1735,6 +1746,10 @@ final class Screen implements Service {
 			case 'review_saved':
 				/* translators: %s: number of decisions. */
 				$message = sprintf( _n( 'Saved %s decision.', 'Saved %s decisions.', $count, 'role-right-sizer' ), number_format_i18n( $count ) );
+				break;
+			case 'review_keys_revoked':
+				/* translators: %s: number of keys and sessions. */
+				$message = sprintf( _n( 'Revoked %s application password or session. This cannot be undone. It is in the change log and in the evidence.', 'Revoked %s application passwords and sessions. This cannot be undone. They are in the change log and in the evidence.', $count, 'role-right-sizer' ), number_format_i18n( $count ) );
 				break;
 			case 'review_finished':
 				/* translators: %s: number of accounts. */

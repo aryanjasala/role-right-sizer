@@ -454,6 +454,9 @@ final class Applier {
 		if ( $change['undone'] ) {
 			return new \WP_Error( 'role_right_sizer_undone', __( 'That change was already undone.', 'role-right-sizer' ) );
 		}
+		if ( ! empty( $change['final'] ) ) {
+			return new \WP_Error( 'role_right_sizer_irreversible', __( 'Revoked application passwords and sessions cannot be given back.', 'role-right-sizer' ) );
+		}
 
 		if ( 'fix_cap' === $change['kind'] ) {
 			$user = get_userdata( (int) $change['user_id'] );
