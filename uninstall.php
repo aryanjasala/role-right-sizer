@@ -10,6 +10,9 @@
 
 defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
+// WP-CLI can uninstall while the plugin is still loaded: nothing may write after this.
+defined( 'ROLE_RIGHT_SIZER_UNINSTALLED' ) || define( 'ROLE_RIGHT_SIZER_UNINSTALLED', true );
+
 /**
  * Removes Role Right-Sizer data from the current site.
  */
