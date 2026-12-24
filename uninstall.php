@@ -61,6 +61,15 @@ if ( is_multisite() ) {
 
 		$role_right_sizer_offset += 100;
 	} while ( $role_right_sizer_sites );
+
+	// A deleted site is no longer in the list, but the usage kept under its prefix is still in the user meta.
+	global $wpdb;
+	$role_right_sizer_pattern = '/^' . preg_quote( $wpdb->base_prefix, '/' ) . '\d+_role_right_sizer_(usage|elevated_usage|abilities|last_active|trial)$/';
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Uninstall cleanup of this plugin's own keys.
+	$role_right_sizer_keys = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT meta_key FROM {$wpdb->usermeta} WHERE meta_key LIKE %s", '%' . $wpdb->esc_like( '_role_right_sizer_' ) . '%' ) );
+	foreach ( preg_grep( $role_right_sizer_pattern, (array) $role_right_sizer_keys ) as $role_right_sizer_key ) {
+		delete_metadata( 'user', 0, $role_right_sizer_key, '', true );
+	}
 } else {
 	role_right_sizer_uninstall_site();
 }
