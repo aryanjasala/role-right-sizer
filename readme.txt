@@ -4,7 +4,7 @@ Tags: roles, capabilities, user roles, security, permissions
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.2.1
+Stable tag: 1.2.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -133,6 +133,10 @@ Yes, as long as it is in the log, which keeps the last 500 changes. Undo puts ba
 7. Why can't they? Trying an upload as a subscriber: the capability that refused it, the roles that have it, and the smallest fix behind a confirmation.
 
 == Changelog ==
+
+= 1.2.2 =
+* Fix: remove usage kept for deleted sites on uninstall
+* Fix: stop writing once uninstall has run
 
 = 1.2.1 =
 * Fix: keep the saved message out of csv, json and yaml output
