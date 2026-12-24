@@ -242,6 +242,11 @@ final class Recorder implements Service {
 	 * Writes this request's usage. Runs on `shutdown`.
 	 */
 	public function flush(): void {
+		// Uninstalled earlier in this request: the data, and maybe the files, are gone.
+		if ( defined( 'ROLE_RIGHT_SIZER_UNINSTALLED' ) ) {
+			return;
+		}
+
 		$now      = time();
 		$interval = $this->settings->record_interval();
 		$current  = get_current_user_id();
